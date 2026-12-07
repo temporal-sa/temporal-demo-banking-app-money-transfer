@@ -207,7 +207,7 @@ The public port protects a public deployment, and its Temporal usage, from abuse
 | `BANKING_MAX_OPEN_TRANSFERS` | 300 | Unfinished transfers on the server. Over it: 503 until one finishes. |
 | `BANKING_TRUSTED_PROXIES` | none | Comma-separated IPs or CIDRs whose `X-Forwarded-For` is believed. |
 
-A transfer stays open until an update ends it or its Workflow's execution timeout passes; a reset doesn't free its place, since its Workflow keeps running. The app sends no CORS headers, and refuses a cross-origin POST (403).
+A transfer stays open until an update ends it or its Workflow's execution timeout passes; a reset doesn't free its place, since its Workflow keeps running. At that deadline the server also ends the transfer's event stream with `transfer_complete` and `final_status` `timed_out`, unless an update ended it first. A denial ends the stream at once, but the transfer stays open until the Worker reports the approval window closed. The app sends no CORS headers, and refuses a cross-origin POST (403).
 
 The client IP is the TCP peer unless that peer is a trusted proxy; then it is the rightmost `X-Forwarded-For` entry, the address that connected to the proxy. On tmprl-demo.cloud, TLS ends at the NLB, Traefik gets the client's address by proxy protocol and overwrites any `X-Forwarded-For` an internet client sends, so set `BANKING_TRUSTED_PROXIES` to the cluster's pod or VPC range there. Leave it unset locally: a host `curl` arrives from the Docker bridge, and trusting that would let it choose its own IP.
 
