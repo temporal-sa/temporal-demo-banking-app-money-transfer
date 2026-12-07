@@ -34,6 +34,11 @@ func (s *Server) workerEvent(w http.ResponseWriter, r *http.Request) {
 		writeDetail(w, http.StatusUnprocessableEntity, "The body must be a JSON object with workflow_id, step and a valid status")
 		return
 	}
+	// An update that ends a transfer frees its place among the open transfers,
+	// even when no session still has the transfer.
+	if _, done := finalStatus(eventlog.Event{Step: body.Step, Status: body.Status}); done {
+		s.open.release(body.WorkflowID)
+	}
 	t, ok := s.Sessions.TransferForWorkflow(body.WorkflowID)
 	if !ok {
 		writeJSON(w, http.StatusOK, map[string]string{"status": "ignored", "reason": "unknown transfer"})
