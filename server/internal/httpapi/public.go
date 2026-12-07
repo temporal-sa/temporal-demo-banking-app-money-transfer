@@ -103,6 +103,9 @@ func (s *Server) reset(w http.ResponseWriter, _ *http.Request, sess *session.Ses
 	writeJSON(w, http.StatusOK, map[string]string{"status": "reset"})
 }
 
+// transferBodyDetail refuses a transfer body that isn't the expected object.
+const transferBodyDetail = "The body must be a JSON object with from_account, to_account and amount"
+
 type transferRequest struct {
 	FromAccount *string  `json:"from_account"`
 	ToAccount   *string  `json:"to_account"`
@@ -126,7 +129,7 @@ func (s *Server) validate(req transferRequest) string {
 	l := s.Config.Limits
 	switch {
 	case req.FromAccount == nil || req.ToAccount == nil || req.Amount == nil:
-		return "The body must be a JSON object with from_account, to_account and amount"
+		return transferBodyDetail
 	case !knownAccount(*req.FromAccount) || !knownAccount(*req.ToAccount):
 		return "Both accounts must be demo accounts from /api/accounts"
 	case *req.FromAccount == *req.ToAccount:
@@ -144,7 +147,7 @@ func formatAmount(v float64) string {
 
 func (s *Server) createTransfer(w http.ResponseWriter, r *http.Request, sess *session.Session) {
 	var req transferRequest
-	if !decodeBody(w, r, &req, "The body must be a JSON object with from_account, to_account and amount") {
+	if !decodeBody(w, r, &req, transferBodyDetail) {
 		return
 	}
 	if reason := s.validate(req); reason != "" {
@@ -173,8 +176,9 @@ func (s *Server) createTransfer(w http.ResponseWriter, r *http.Request, sess *se
 	// starts can't overshoot the caps. The execution timeout closes the
 	// Workflow by its deadline even if no update ever says it finished.
 	l := s.Config.Limits
+	deadline := t.CreatedAt.Add(s.Config.WorkflowExecutionTimeout)
 	if refused := s.open.reserve(l.MaxOpenTransfersPerSession, l.MaxOpenTransfers, sess.ID, workflowID,
-		t.CreatedAt, t.CreatedAt.Add(s.Config.WorkflowExecutionTimeout)); refused != nil {
+		t.CreatedAt, deadline); refused != nil {
 		tooMany(w, refused.status, refused.wait, refused.detail)
 		return
 	}
@@ -197,6 +201,7 @@ func (s *Server) createTransfer(w http.ResponseWriter, r *http.Request, sess *se
 		writeDetail(w, http.StatusInternalServerError, "Couldn't start the transfer's Workflow")
 		return
 	}
+	time.AfterFunc(time.Until(deadline), func() { s.expire(t) })
 
 	writeJSON(w, http.StatusOK, map[string]string{
 		"transfer_id":     transferID,
@@ -205,6 +210,21 @@ func (s *Server) createTransfer(w http.ResponseWriter, r *http.Request, sess *se
 		"run_id":          runID,
 		"temporal_ui_url": s.Config.WorkflowURL(workflowID, runID),
 	})
+}
+
+// expire runs at a transfer's deadline, when its Workflow execution timeout
+// has closed the Workflow if nothing else had. It frees the transfer's place
+// among the open transfers and, unless an update already ended the transfer,
+// ends it as timed_out, so its streams close with a final status: no Worker
+// reports a Workflow the timeout closed, such as a Bug in Workflow transfer
+// stuck on its failing Workflow Task.
+func (s *Server) expire(t *session.Transfer) {
+	s.open.release(t.WorkflowID)
+	e := newEvent(t, eventlog.WorkflowStep, eventlog.TimedOut,
+		"Closed by the Workflow execution timeout")
+	reason := fmt.Sprintf("The Workflow didn't finish within its %s execution timeout", s.Config.WorkflowExecutionTimeout)
+	e.Error = &reason
+	t.Events.AppendUnlessEnded(e)
 }
 
 func (s *Server) getTransfer(w http.ResponseWriter, r *http.Request, sess *session.Session) {

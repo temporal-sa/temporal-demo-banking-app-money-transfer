@@ -14,6 +14,8 @@ import (
 
 	"go.temporal.io/sdk/client"
 	"go.temporal.io/sdk/contrib/envconfig"
+
+	"github.com/temporal-sa/temporal-demo-banking-app-money-transfer/server/internal/session"
 )
 
 // DefaultTaskQueue is the Task Queue every SDK's Worker polls unless
@@ -49,16 +51,14 @@ type Config struct {
 	// don't close it (default 15s).
 	StreamKeepAlive time.Duration
 
-	// SessionTTL evicts a session, with its transfers and streams, once it has
-	// had no request for this long (BANKING_SESSION_TTL, default 30m).
-	SessionTTL time.Duration
-	// MaxSessions is the most sessions held at once; a new one past it evicts
-	// the most idle (BANKING_MAX_SESSIONS, default 5000).
-	MaxSessions int
-	// MaxTransfersPerSession is the most transfers a session keeps; past it the
-	// oldest finished one is evicted (BANKING_MAX_TRANSFERS_PER_SESSION,
-	// default 20).
-	MaxTransfersPerSession int
+	// Sessions bound the memory browser sessions use: SessionTTL evicts a
+	// session, with its transfers and streams, once it has had no request for
+	// that long (BANKING_SESSION_TTL, default 30m); past MaxSessions a new
+	// session evicts the most idle (BANKING_MAX_SESSIONS, default 5000); past
+	// MaxTransfersPerSession the oldest finished transfer is evicted
+	// (BANKING_MAX_TRANSFERS_PER_SESSION, default 20). TransferLifetime is
+	// WorkflowExecutionTimeout.
+	Sessions session.Bounds
 
 	// Temporal is the client's connection settings, from the TEMPORAL_* variables
 	// envconfig reads (TEMPORAL_ADDRESS, TEMPORAL_NAMESPACE, TEMPORAL_API_KEY,
@@ -156,13 +156,14 @@ func Load(getenv func(string) string) (Config, error) {
 	if cfg.StreamIdleTimeout, err = duration("BANKING_STREAM_IDLE_TIMEOUT", 5*time.Minute); err != nil {
 		return Config{}, err
 	}
-	if cfg.SessionTTL, err = duration("BANKING_SESSION_TTL", 30*time.Minute); err != nil {
+	cfg.Sessions.TransferLifetime = cfg.WorkflowExecutionTimeout
+	if cfg.Sessions.SessionTTL, err = duration("BANKING_SESSION_TTL", 30*time.Minute); err != nil {
 		return Config{}, err
 	}
-	if cfg.MaxSessions, err = positive("BANKING_MAX_SESSIONS", 5000); err != nil {
+	if cfg.Sessions.MaxSessions, err = positive("BANKING_MAX_SESSIONS", 5000); err != nil {
 		return Config{}, err
 	}
-	if cfg.MaxTransfersPerSession, err = positive("BANKING_MAX_TRANSFERS_PER_SESSION", 20); err != nil {
+	if cfg.Sessions.MaxTransfersPerSession, err = positive("BANKING_MAX_TRANSFERS_PER_SESSION", 20); err != nil {
 		return Config{}, err
 	}
 	if cfg.Limits, err = loadLimits(env); err != nil {

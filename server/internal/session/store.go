@@ -60,8 +60,9 @@ type Session struct {
 	byIdle *list.Element
 }
 
-// Limits bound the memory sessions use.
-type Limits struct {
+// Bounds limit the memory sessions use. config.Load reads them, with their
+// defaults, from the environment.
+type Bounds struct {
 	// SessionTTL is how long a session lasts without a request before Sweep
 	// evicts it.
 	SessionTTL time.Duration
@@ -74,21 +75,12 @@ type Limits struct {
 	TransferLifetime time.Duration
 }
 
-// DefaultLimits are the limits a new Store starts with.
-var DefaultLimits = Limits{
-	SessionTTL:             30 * time.Minute,
-	MaxSessions:            5000,
-	MaxTransfersPerSession: 20,
-	TransferLifetime:       5 * time.Minute,
-}
-
 // Store is every live session, and an index of their transfers by Workflow ID
 // for the Worker's callbacks. It is safe for concurrent use.
 type Store struct {
 	// Now is the clock; tests may replace it before first use.
-	Now func() time.Time
-	// Limits bound the store; set them before first use.
-	Limits Limits
+	Now    func() time.Time
+	bounds Bounds
 
 	mu         sync.Mutex
 	sessions   map[string]*Session
@@ -98,11 +90,11 @@ type Store struct {
 	byIdle *list.List
 }
 
-// NewStore returns an empty Store.
-func NewStore() *Store {
+// NewStore returns an empty Store within the given bounds.
+func NewStore(bounds Bounds) *Store {
 	return &Store{
 		Now:        time.Now,
-		Limits:     DefaultLimits,
+		bounds:     bounds,
 		sessions:   map[string]*Session{},
 		byWorkflow: map[string]*Transfer{},
 		byIdle:     list.New(),
@@ -113,7 +105,7 @@ func NewStore() *Store {
 // ID is empty or wasn't minted by this Store: a browser can't choose its own
 // session ID or carry one over from before a restart. started reports whether
 // the session is new, so the caller knows to set the cookie. At
-// Limits.MaxSessions a new session evicts the most idle one, so a flood of new
+// Bounds.MaxSessions a new session evicts the most idle one, so a flood of new
 // visitors can't grow memory and doesn't lock out the next real one.
 func (s *Store) Resume(id string) (sess *Session, started bool) {
 	s.mu.Lock()
@@ -124,7 +116,7 @@ func (s *Store) Resume(id string) (sess *Session, started bool) {
 		s.byIdle.MoveToFront(sess.byIdle)
 		return sess, false
 	}
-	for len(s.sessions) >= max(s.Limits.MaxSessions, 1) {
+	for len(s.sessions) >= max(s.bounds.MaxSessions, 1) {
 		s.evictLocked(s.byIdle.Back().Value.(*Session))
 	}
 	newID := mintID()
@@ -195,12 +187,12 @@ func (s *Store) evictLocked(sess *Session) {
 	sess.evicted = true
 }
 
-// Sweep evicts every session that has had no request for Limits.SessionTTL.
+// Sweep evicts every session that has had no request for Bounds.SessionTTL.
 // It returns how many it evicted and how many are left.
 func (s *Store) Sweep() (evicted, left int) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	cutoff := s.Now().Add(-s.Limits.SessionTTL)
+	cutoff := s.Now().Add(-s.bounds.SessionTTL)
 	for e := s.byIdle.Back(); e != nil; e = s.byIdle.Back() {
 		sess := e.Value.(*Session)
 		if sess.lastSeen.After(cutoff) {
@@ -220,10 +212,7 @@ func (s *Store) RunSweeper(ctx context.Context, ticks <-chan time.Time, report f
 		case <-ctx.Done():
 			return
 		case <-ticks:
-			evicted, left := s.Sweep()
-			if report != nil {
-				report(evicted, left)
-			}
+			report(s.Sweep())
 		}
 	}
 }
@@ -244,10 +233,10 @@ func (s *Store) Len() int {
 }
 
 // AddTransfer records a transfer for the session and indexes it by Workflow ID.
-// Past Limits.MaxTransfersPerSession it evicts the session's oldest finished
+// Past Bounds.MaxTransfersPerSession it evicts the session's oldest finished
 // transfer. A running transfer is never evicted, so a session whose transfers
 // are all running goes over the cap until one finishes; a transfer counts as
-// finished once its events say so or it is Limits.TransferLifetime old.
+// finished once its events say so or it is Bounds.TransferLifetime old.
 //
 // A session that was evicted after the caller resumed it keeps the transfer
 // only for the rest of that request: it isn't indexed, so it can't outlive the
@@ -260,7 +249,7 @@ func (s *Store) AddTransfer(sess *Session, t *Transfer) {
 		return
 	}
 	s.byWorkflow[t.WorkflowID] = t
-	for len(sess.transfers) > max(s.Limits.MaxTransfersPerSession, 1) {
+	for len(sess.transfers) > max(s.bounds.MaxTransfersPerSession, 1) {
 		oldest := s.oldestFinishedLocked(sess)
 		if oldest == nil {
 			return
@@ -270,7 +259,7 @@ func (s *Store) AddTransfer(sess *Session, t *Transfer) {
 }
 
 func (s *Store) oldestFinishedLocked(sess *Session) *Transfer {
-	expired := s.Now().Add(-s.Limits.TransferLifetime)
+	expired := s.Now().Add(-s.bounds.TransferLifetime)
 	var oldest *Transfer
 	for _, t := range sess.transfers {
 		if !t.Events.Ended() && t.CreatedAt.After(expired) {

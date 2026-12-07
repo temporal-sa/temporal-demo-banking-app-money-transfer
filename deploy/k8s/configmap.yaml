@@ -10,3 +10,7 @@ data:
   TEMPORAL_ADDRESS: demo-banking-app.a2dd6.tmprl.cloud:7233
   TEMPORAL_NAMESPACE: demo-banking-app.a2dd6
   TEMPORAL_TASK_QUEUE: MoneyTransfer
+  # The Temporal UI the app links to, and the Namespace as it names it. Empty,
+  # the server uses Temporal Cloud's UI and TEMPORAL_NAMESPACE.
+  TEMPORAL_UI_URL: ""
+  TEMPORAL_UI_NAMESPACE: ""

@@ -103,7 +103,7 @@ func newAppWith(t *testing.T, cfg config.Config) *app {
 	temporal := &fakeTemporal{}
 	srv := &httpapi.Server{
 		Config:   cfg,
-		Sessions: session.NewStore(),
+		Sessions: session.NewStore(cfg.Sessions),
 		Temporal: temporal,
 		SPA:      spa,
 	}
