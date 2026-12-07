@@ -48,13 +48,7 @@ func run(log *slog.Logger) error {
 		"max_open_transfers_per_session", l.MaxOpenTransfersPerSession, "max_open_transfers", l.MaxOpenTransfers,
 		"trusted_proxies", l.TrustedProxies)
 
-	sessions := session.NewStore()
-	sessions.Limits = session.Limits{
-		SessionTTL:             cfg.SessionTTL,
-		MaxSessions:            cfg.MaxSessions,
-		MaxTransfersPerSession: cfg.MaxTransfersPerSession,
-		TransferLifetime:       cfg.WorkflowExecutionTimeout,
-	}
+	sessions := session.NewStore(cfg.Sessions)
 	srv := &httpapi.Server{
 		Config:   cfg,
 		Sessions: sessions,
@@ -71,7 +65,7 @@ func run(log *slog.Logger) error {
 
 	// Sweep a few times per TTL, so a session goes soon after it expires, but
 	// at most once a minute.
-	sweepEvery := min(max(cfg.SessionTTL/4, time.Second), time.Minute)
+	sweepEvery := min(max(cfg.Sessions.SessionTTL/4, time.Second), time.Minute)
 	sweepCtx, stopSweeping := context.WithCancel(ctx)
 	sweeperDone := make(chan struct{})
 	go func() {
@@ -83,8 +77,8 @@ func run(log *slog.Logger) error {
 				"transfers", sessions.IndexedTransfers())
 		})
 	}()
-	log.Info("evicting idle sessions", "ttl", cfg.SessionTTL, "every", sweepEvery,
-		"max_sessions", cfg.MaxSessions, "max_transfers_per_session", cfg.MaxTransfersPerSession)
+	log.Info("evicting idle sessions", "ttl", cfg.Sessions.SessionTTL, "every", sweepEvery,
+		"max_sessions", cfg.Sessions.MaxSessions, "max_transfers_per_session", cfg.Sessions.MaxTransfersPerSession)
 
 	errs := make(chan error, 2)
 	for name, s := range map[string]*http.Server{"public": public, "internal": internal} {

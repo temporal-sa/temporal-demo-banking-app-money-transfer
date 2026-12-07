@@ -29,15 +29,14 @@ func (c *clock) Advance(d time.Duration) {
 	c.now = c.now.Add(d)
 }
 
-func newStore(limits session.Limits) (*session.Store, *clock) {
+func newStore(bounds session.Bounds) (*session.Store, *clock) {
 	c := &clock{now: time.Date(2026, 12, 7, 9, 0, 0, 0, time.UTC)}
-	s := session.NewStore()
+	s := session.NewStore(bounds)
 	s.Now = c.Now
-	s.Limits = limits
 	return s, c
 }
 
-var testLimits = session.Limits{
+var testBounds = session.Bounds{
 	SessionTTL:             30 * time.Minute,
 	MaxSessions:            100,
 	MaxTransfersPerSession: 20,
@@ -68,7 +67,7 @@ func closed(ch <-chan struct{}) bool {
 }
 
 func TestSweepEvictsAnIdleSessionAndEverythingItOwns(t *testing.T) {
-	s, c := newStore(testLimits)
+	s, c := newStore(testBounds)
 	sess, _ := s.Resume("")
 	tr := addTransfer(s, sess, c)
 
@@ -93,7 +92,7 @@ func TestSweepEvictsAnIdleSessionAndEverythingItOwns(t *testing.T) {
 }
 
 func TestSweepKeepsASessionThatHadARequestWithinItsTTL(t *testing.T) {
-	s, c := newStore(testLimits)
+	s, c := newStore(testBounds)
 	sess, _ := s.Resume("")
 	tr := addTransfer(s, sess, c)
 
@@ -114,9 +113,9 @@ func TestSweepKeepsASessionThatHadARequestWithinItsTTL(t *testing.T) {
 }
 
 func TestAtTheSessionCapANewSessionEvictsTheMostIdleOne(t *testing.T) {
-	limits := testLimits
-	limits.MaxSessions = 3
-	s, c := newStore(limits)
+	bounds := testBounds
+	bounds.MaxSessions = 3
+	s, c := newStore(bounds)
 	oldest, _ := s.Resume("")
 	c.Advance(time.Second)
 	middle, _ := s.Resume("")
@@ -149,9 +148,9 @@ func TestAtTheSessionCapANewSessionEvictsTheMostIdleOne(t *testing.T) {
 }
 
 func TestAFloodOfNewSessionsStaysAtTheCap(t *testing.T) {
-	limits := testLimits
-	limits.MaxSessions = 50
-	s, c := newStore(limits)
+	bounds := testBounds
+	bounds.MaxSessions = 50
+	s, c := newStore(bounds)
 	for range 10_000 {
 		sess, _ := s.Resume("")
 		addTransfer(s, sess, c)
@@ -168,7 +167,7 @@ func TestAFloodOfNewSessionsStaysAtTheCap(t *testing.T) {
 // A request that resumed a session just before it was evicted can still add a
 // transfer to it; that transfer mustn't outlive the session in the index.
 func TestATransferAddedToAnEvictedSessionIsntIndexed(t *testing.T) {
-	s, c := newStore(testLimits)
+	s, c := newStore(testBounds)
 	sess, _ := s.Resume("")
 	c.Advance(31 * time.Minute)
 	s.Sweep()
@@ -185,9 +184,9 @@ func finish(tr *session.Transfer) {
 }
 
 func TestPastTheTransferCapTheOldestFinishedTransferIsEvicted(t *testing.T) {
-	limits := testLimits
-	limits.MaxTransfersPerSession = 3
-	s, c := newStore(limits)
+	bounds := testBounds
+	bounds.MaxTransfersPerSession = 3
+	s, c := newStore(bounds)
 	sess, _ := s.Resume("")
 	running := addTransfer(s, sess, c) // the oldest, still running
 	c.Advance(time.Second)
@@ -217,9 +216,9 @@ func TestPastTheTransferCapTheOldestFinishedTransferIsEvicted(t *testing.T) {
 }
 
 func TestARunningTransferIsNeverEvictedForTheCap(t *testing.T) {
-	limits := testLimits
-	limits.MaxTransfersPerSession = 2
-	s, c := newStore(limits)
+	bounds := testBounds
+	bounds.MaxTransfersPerSession = 2
+	s, c := newStore(bounds)
 	sess, _ := s.Resume("")
 	var all []*session.Transfer
 	for range 4 {
@@ -236,9 +235,9 @@ func TestARunningTransferIsNeverEvictedForTheCap(t *testing.T) {
 // A Workflow that never reports an ending, like Bug in Workflow, is closed by
 // its execution timeout; after that its transfer counts as finished.
 func TestATransferPastItsWorkflowsLifetimeCountsAsFinished(t *testing.T) {
-	limits := testLimits
-	limits.MaxTransfersPerSession = 2
-	s, c := newStore(limits)
+	bounds := testBounds
+	bounds.MaxTransfersPerSession = 2
+	s, c := newStore(bounds)
 	sess, _ := s.Resume("")
 	stuck := addTransfer(s, sess, c)
 	c.Advance(time.Second)
@@ -256,7 +255,7 @@ func TestATransferPastItsWorkflowsLifetimeCountsAsFinished(t *testing.T) {
 }
 
 func TestTheSweeperSweepsOnEveryTickAndStopsOnShutdown(t *testing.T) {
-	s, c := newStore(testLimits)
+	s, c := newStore(testBounds)
 	s.Resume("")
 	ticks := make(chan time.Time)
 	swept := make(chan [2]int)

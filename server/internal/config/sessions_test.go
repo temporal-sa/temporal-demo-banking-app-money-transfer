@@ -10,8 +10,8 @@ import (
 func TestSessionLimitsDefaultToTheIssuesValues(t *testing.T) {
 	cfg := load(t, nil)
 
-	if cfg.SessionTTL != 30*time.Minute || cfg.MaxSessions != 5000 || cfg.MaxTransfersPerSession != 20 {
-		t.Errorf("TTL %s, max sessions %d, max transfers %d", cfg.SessionTTL, cfg.MaxSessions, cfg.MaxTransfersPerSession)
+	if cfg.Sessions.SessionTTL != 30*time.Minute || cfg.Sessions.MaxSessions != 5000 || cfg.Sessions.MaxTransfersPerSession != 20 {
+		t.Errorf("TTL %s, max sessions %d, max transfers %d", cfg.Sessions.SessionTTL, cfg.Sessions.MaxSessions, cfg.Sessions.MaxTransfersPerSession)
 	}
 }
 
@@ -22,8 +22,16 @@ func TestSessionLimitsAreConfigurable(t *testing.T) {
 		"BANKING_MAX_TRANSFERS_PER_SESSION": "5",
 	})
 
-	if cfg.SessionTTL != 10*time.Second || cfg.MaxSessions != 50 || cfg.MaxTransfersPerSession != 5 {
-		t.Errorf("TTL %s, max sessions %d, max transfers %d", cfg.SessionTTL, cfg.MaxSessions, cfg.MaxTransfersPerSession)
+	if cfg.Sessions.SessionTTL != 10*time.Second || cfg.Sessions.MaxSessions != 50 || cfg.Sessions.MaxTransfersPerSession != 5 {
+		t.Errorf("TTL %s, max sessions %d, max transfers %d", cfg.Sessions.SessionTTL, cfg.Sessions.MaxSessions, cfg.Sessions.MaxTransfersPerSession)
+	}
+}
+
+func TestATransferOutlivesNoSessionLongerThanItsWorkflowCanRun(t *testing.T) {
+	cfg := load(t, map[string]string{"BANKING_WORKFLOW_EXECUTION_TIMEOUT": "90s"})
+
+	if cfg.Sessions.TransferLifetime != 90*time.Second {
+		t.Errorf("transfer lifetime %s, want the 90s execution timeout", cfg.Sessions.TransferLifetime)
 	}
 }
 

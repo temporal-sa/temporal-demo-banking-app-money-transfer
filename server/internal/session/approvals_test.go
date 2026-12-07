@@ -34,9 +34,9 @@ func TestAForgottenTransfersApprovalIsGone(t *testing.T) {
 	}
 	for _, tc := range cases {
 		t.Run(tc.name, func(t *testing.T) {
-			limits := testLimits
-			limits.MaxTransfersPerSession = 1
-			s, c := newStore(limits)
+			bounds := testBounds
+			bounds.MaxTransfersPerSession = 1
+			s, c := newStore(bounds)
 			sess, _ := s.Resume("")
 			tr := addTransfer(s, sess, c)
 			if !s.RegisterApproval(tr.WorkflowID, map[string]any{"amount": 10.0}) {
