@@ -4,9 +4,10 @@ Basic single-environment deploy for `temporal-banking-app`.
 
 It runs:
 
-- `banking-app-frontend` — static React build served by nginx.
-- `banking-app-backend` — FastAPI API and in-memory demo state.
+- `banking-app-server` — the Go server: the app and its API on port 8000, and the Worker callbacks on port 8001.
 - `banking-app-worker-python` — Python Temporal worker on task queue `MoneyTransfer`.
+
+The `banking-app` Service and the IngressRoute carry port 8000 only. The Worker reaches port 8001 through the `banking-app-internal` Service, which nothing routes to from outside, and `networkpolicy.yaml` admits only the Worker to it. Never route `banking-app-internal` or port 8001: its routes let a caller post events and approvals for any transfer.
 
 The public URL is:
 
@@ -20,5 +21,8 @@ Deploy from the repo root:
 TEMPORAL_CLOUD_NAMESPACE=demo-banking-app.a2dd6 \
 TEMPORAL_ADDRESS=demo-banking-app.a2dd6.tmprl.cloud:7233 \
 TEMPORAL_API_KEY=... \
+BANKING_TRUSTED_PROXIES=10.0.0.0/16 \
 ./deploy/k8s/deploy.sh
 ```
+
+Set `BANKING_TRUSTED_PROXIES` to the ingress controller's pod or VPC range, so the server's per-IP rate limits see each client's address; unset, every visitor shares the proxy's address and its limit. The README's "Limits for public traffic" lists every limit the server takes. `deploy.sh` deletes the `banking-app-backend` and `banking-app-frontend` Deployments and the `backend` and `banking-app-frontend` Services left by the Python API.
