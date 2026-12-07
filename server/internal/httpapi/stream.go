@@ -82,6 +82,10 @@ func (s *Server) transferEvents(w http.ResponseWriter, r *http.Request, sess *se
 		select {
 		case <-r.Context().Done():
 			return
+		case <-t.Events.Done():
+			// The transfer was forgotten: reset, a new scenario, or its
+			// session was evicted.
+			return
 		case <-wake:
 		case <-keepAlive.C:
 			fmt.Fprint(w, ": ping\n\n")
@@ -101,17 +105,5 @@ func writeComplete(w http.ResponseWriter, final string) {
 
 // finalStatus reports whether an update ends the transfer, and how.
 func finalStatus(e eventlog.Event) (string, bool) {
-	switch {
-	case e.Status == "completed" && e.Step == "send_notification_success":
-		return "completed", true
-	case e.Status == "completed" && e.Step == "undo_withdraw":
-		// Compensation finished: the withdrawal was reversed.
-		return "reversed", true
-	case e.Status == "completed" && e.Step == "send_notification_failure":
-		return "failed", true
-	case e.Status == "failed" && e.Step == "validate":
-		// Nothing was withdrawn yet, so there's nothing to compensate.
-		return "failed", true
-	}
-	return "", false
+	return e.FinalStatus()
 }
