@@ -4,7 +4,6 @@ import (
 	"bytes"
 	"context"
 	"encoding/json"
-	"errors"
 	"io"
 	"net/http"
 	"net/http/cookiejar"
@@ -26,7 +25,12 @@ type fakeTemporal struct {
 	started   []httpapi.StartRequest
 	attempted []httpapi.StartRequest // failed starts too
 	startErr  error
+	signals   []signal
+	signalErr error
 }
+
+// signal is one Signal the server sent.
+type signal struct{ workflowID, name string }
 
 func (f *fakeTemporal) StartWorkflow(_ context.Context, req httpapi.StartRequest) (string, error) {
 	f.mu.Lock()
@@ -39,8 +43,26 @@ func (f *fakeTemporal) StartWorkflow(_ context.Context, req httpapi.StartRequest
 	return "run-1", nil
 }
 
-func (f *fakeTemporal) SignalWorkflow(context.Context, string, string) error {
-	return errors.New("not used yet")
+func (f *fakeTemporal) SignalWorkflow(_ context.Context, workflowID, name string) error {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	if f.signalErr != nil {
+		return f.signalErr
+	}
+	f.signals = append(f.signals, signal{workflowID, name})
+	return nil
+}
+
+func (f *fakeTemporal) sent() []signal {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	return append([]signal(nil), f.signals...)
+}
+
+func (f *fakeTemporal) failSignals(err error) {
+	f.mu.Lock()
+	defer f.mu.Unlock()
+	f.signalErr = err
 }
 
 func (f *fakeTemporal) starts() []httpapi.StartRequest {
