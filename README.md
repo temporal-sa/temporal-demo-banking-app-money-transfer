@@ -256,12 +256,12 @@ uv sync --all-packages && cd frontend && npm install
 
 # Run individual services
 temporal server start-dev --search-attribute Step=Keyword                                # Temporal on :7233
-cd server && go run .                                                                    # The server: API on :8000, Worker callbacks on :8001
-BANKING_BACKEND_URL=http://localhost:8001 uv run --package banking-demo-workflows worker  # Python worker
+cd server && BANKING_INTERNAL_ADDR=127.0.0.1:8001 go run .                               # The server: API on :8000, Worker callbacks on 127.0.0.1:8001 only
+BANKING_BACKEND_URL=http://127.0.0.1:8001 uv run --package banking-demo-workflows worker  # Python worker
 cd frontend && npm run dev                                                               # Vite on :5173, proxying /api to :8000
 
 # With encryption
-BANKING_ENCRYPT=1 BANKING_BACKEND_URL=http://localhost:8001 uv run --package banking-demo-workflows worker
+BANKING_ENCRYPT=1 BANKING_BACKEND_URL=http://127.0.0.1:8001 uv run --package banking-demo-workflows worker
 uv run python -m banking_workflows.codec_server                                          # Codec server on :8081
 ```
 

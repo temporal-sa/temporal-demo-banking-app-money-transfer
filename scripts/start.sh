@@ -200,8 +200,11 @@ else
   (cd frontend && npm install --silent 2>/dev/null) || (cd frontend && npm install)
 
   # The server reads the SDK's names for the mTLS files; cloud.env uses the short ones.
+  # The internal port takes events and approvals for any transfer, so only
+  # this machine may reach it.
   echo "Starting server..."
   (cd "$ROOT_DIR/server" && \
+    BANKING_INTERNAL_ADDR=127.0.0.1:8001 \
     TEMPORAL_TLS_CLIENT_CERT_PATH="${TEMPORAL_TLS_CLIENT_CERT_PATH:-${TEMPORAL_CERT_PATH:-}}" \
     TEMPORAL_TLS_CLIENT_KEY_PATH="${TEMPORAL_TLS_CLIENT_KEY_PATH:-${TEMPORAL_KEY_PATH:-}}" \
     go run .) &
@@ -217,7 +220,7 @@ else
   done
 
   echo "Starting worker ($WORKER)..."
-  BANKING_ENCRYPT="${ENCRYPT}" BANKING_BACKEND_URL=http://localhost:8001 bash -c "$WORKER_CMD" &
+  BANKING_ENCRYPT="${ENCRYPT}" BANKING_BACKEND_URL=http://127.0.0.1:8001 bash -c "$WORKER_CMD" &
   PIDS+=($!)
 
   if [ "$ENCRYPT" = "1" ]; then
