@@ -19,7 +19,7 @@ x-worker: &worker
     - TEMPORAL_NAMESPACE=${TEMPORAL_NAMESPACE:-default}
     - TEMPORAL_API_KEY
     - TEMPORAL_TASK_QUEUE=${TEMPORAL_TASK_QUEUE:-}
-    - BANKING_BACKEND_URL=http://backend:8000
+    - BANKING_BACKEND_URL=http://backend:8001
     - BANKING_ENCRYPT=${BANKING_ENCRYPT:-}
   volumes:
     - ${TEMPORAL_CERT_PATH:-/dev/null}:/certs/client.pem:ro
@@ -50,20 +50,27 @@ services:
     profiles:
       - local
 
-  # -- Backend API (FastAPI) --
+  # -- Server (Go): the app and its API on 8000, the Worker callbacks on 8001 --
+  # 8001 isn't published: only the Workers call it, over the Compose network.
   backend:
     build:
       context: .
-      dockerfile: docker/backend.Dockerfile
+      dockerfile: docker/server.Dockerfile
     ports:
       - "8000:8000"
+    # The Go SDK reads an empty value as a setting, so the TLS paths and the API
+    # key are left out entirely unless they're in use, as for the Workers.
+    env_file:
+      - path: docker/worker${TEMPORAL_CERT_PATH:+-mtls}.env
+        required: false
     environment:
       - TEMPORAL_ADDRESS=${TEMPORAL_ADDRESS:-host.docker.internal:7233}
       - TEMPORAL_NAMESPACE=${TEMPORAL_NAMESPACE:-default}
-      - TEMPORAL_API_KEY=${TEMPORAL_API_KEY:-}
-      - TEMPORAL_CERT_PATH=${TEMPORAL_CERT_PATH:+/certs/client.pem}
-      - TEMPORAL_KEY_PATH=${TEMPORAL_KEY_PATH:+/certs/client.key}
+      - TEMPORAL_API_KEY
       - TEMPORAL_TASK_QUEUE=${TEMPORAL_TASK_QUEUE:-}
+      - TEMPORAL_UI_URL=${TEMPORAL_UI_URL:-}
+      - TEMPORAL_UI_NAMESPACE=${TEMPORAL_UI_NAMESPACE:-}
+      - BANKING_WORKFLOW_EXECUTION_TIMEOUT=${BANKING_WORKFLOW_EXECUTION_TIMEOUT:-}
     volumes:
       - ${TEMPORAL_CERT_PATH:-/dev/null}:/certs/client.pem:ro
       - ${TEMPORAL_KEY_PATH:-/dev/null}:/certs/client.key:ro
@@ -74,7 +81,7 @@ services:
         condition: service_healthy
         required: false
     healthcheck:
-      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8000/api/health')"]
+      test: ["CMD", "wget", "-q", "-O", "/dev/null", "http://localhost:8000/api/health"]
       interval: 2s
       timeout: 3s
       retries: 10
@@ -92,7 +99,7 @@ services:
       - TEMPORAL_CERT_PATH=${TEMPORAL_CERT_PATH:+/certs/client.pem}
       - TEMPORAL_KEY_PATH=${TEMPORAL_KEY_PATH:+/certs/client.key}
       - TEMPORAL_TASK_QUEUE=${TEMPORAL_TASK_QUEUE:-}
-      - BANKING_BACKEND_URL=http://backend:8000
+      - BANKING_BACKEND_URL=http://backend:8001
       - BANKING_ENCRYPT=${BANKING_ENCRYPT:-}
     volumes:
       - ${TEMPORAL_CERT_PATH:-/dev/null}:/certs/client.pem:ro
@@ -175,17 +182,6 @@ services:
       - "8081:8081"
     profiles:
       - encrypt
-    depends_on:
-      backend:
-        condition: service_healthy
-
-  # -- Frontend (nginx + static build) --
-  frontend:
-    build:
-      context: .
-      dockerfile: docker/frontend.Dockerfile
-    ports:
-      - "5173:5173"
     depends_on:
       backend:
         condition: service_healthy

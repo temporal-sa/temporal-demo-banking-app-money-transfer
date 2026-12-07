@@ -18,7 +18,7 @@ The demo makes five problems visible:
 
 - Install Docker with Compose, and `make`. The Temporal dev server and every service run in containers. To run without Docker, `scripts/start.sh` runs everything as local processes instead; it needs the [Temporal CLI](https://docs.temporal.io/cli), [uv](https://docs.astral.sh/uv/) and [Node.js](https://nodejs.org/).
 - Clone the repo. The first start builds the containers.
-- Locally, the demo uses ports 7233 and 8233 (Temporal), 8000 (API) and 5173 (app), plus 8081 with `ENCRYPT=1`.
+- Locally, the demo uses ports 7233 and 8233 (Temporal), 8000 (the app and its API), plus 8081 with `ENCRYPT=1`.
 - To run against Temporal Cloud instead of the local dev server:
   1. Copy `cloud.env.example` to `cloud.env` and set `TEMPORAL_ADDRESS`, `TEMPORAL_NAMESPACE`, and either `TEMPORAL_API_KEY` or `TEMPORAL_CERT_PATH` and `TEMPORAL_KEY_PATH`.
   2. Add the Search Attribute `Step` (Keyword) to the Namespace if you'll run **Advanced Visibility**. The local dev server registers it at start; a Cloud Namespace doesn't have it until you add it.
@@ -45,7 +45,7 @@ make demo ENCRYPT=1   # local, with payload encryption and a codec server
 
 `make demo` returns once every service is up and prints the URLs. Stop everything with `make down`.
 
-Open http://localhost:5173. A healthy start shows the **Customer app** tab with a phone on **My Accounts** and a total balance of $180,000.00, **Scenario: Happy Path** and **Temporal UI** buttons in the top-right corner, a **Behind the scenes** panel that reads "Start a transfer to see what happens behind the scenes", and the **Workflow code** panel. The Temporal UI is at http://localhost:8233.
+Open http://localhost:8000. A healthy start shows the **Customer app** tab with a phone on **My Accounts** and a total balance of $180,000.00, **Scenario: Happy Path** and **Temporal UI** buttons in the top-right corner, a **Behind the scenes** panel that reads "Start a transfer to see what happens behind the scenes", and the **Workflow code** panel. The Temporal UI is at http://localhost:8233.
 
 **Temporal UI** in the top-right corner opens the Namespace in the Temporal UI. After you confirm a transfer, **Open execution** at the bottom of **Behind the scenes** opens that transfer's execution.
 
