@@ -17,9 +17,9 @@ make demo WORKER=go                        # Run the Worker in another SDK
 make down                                  # Stop it
 ```
 
-Open http://localhost:8000 once it's running. Temporal UI at http://localhost:8233. `make help` lists the other targets: `dev` for an edit loop with a Vite dev server on :5173 that reloads on save, `worker` to rebuild the Worker alone, `reset` to terminate running transfers and clear the API's state, `test`, and `logs`.
+Open http://localhost:8000 once it's running. Temporal UI at http://localhost:8233. `make help` lists the other targets: `dev` for an edit loop, with a Vite dev server on :5173 and a server that rebuilds on save, `worker` to rebuild the Worker alone, `reset` to terminate running transfers and clear the server's state, `test`, and `logs`.
 
-`./scripts/start.sh` (with `--encrypt` and `--cloud-env <path>`) still works for running without Docker. It needs the [Temporal CLI](https://docs.temporal.io/cli), [uv](https://docs.astral.sh/uv/) and [Node.js](https://nodejs.org/) on the host.
+`./scripts/start.sh` (with `--encrypt` and `--cloud-env <path>`) still works for running without Docker. It needs the [Temporal CLI](https://docs.temporal.io/cli), [Go](https://go.dev/dl/), [uv](https://docs.astral.sh/uv/) and [Node.js](https://nodejs.org/) on the host.
 
 To present the demo, follow [RUNBOOK.md](RUNBOOK.md): the walkthrough beat by beat, and where in the code each part happens.
 
@@ -70,7 +70,7 @@ make worker WORKER=typescript    # Rebuild and restart it alone
 | PHP | `php` | `temporal/sdk` on RoadRunner | A small subclass per name, because the SDK has no dynamic Workflows |
 | Rust | `rust` | `temporalio-sdk` | A small type per name, because the SDK has no dynamic Workflows |
 
-The API starts Workflows and sends Signals by name, so it works with any of them. They share the `MoneyTransfer` Task Queue, the `approveTransfer` Signal, the `transferStatus` Query, the step events and the codec format, so `ENCRYPT=1` works with every language and one codec server decrypts them all. Run one Worker at a time: they poll the same queue and their Activity names differ, so a second language would pick up tasks it can't run.
+The server starts Workflows and sends Signals by name, so it works with any of them. They share the `MoneyTransfer` Task Queue, the `approveTransfer` Signal, the `transferStatus` Query, the step events and the codec format, so `ENCRYPT=1` works with every language and one codec server decrypts them all. Run one Worker at a time: they poll the same queue and their Activity names differ, so a second language would pick up tasks it can't run.
 
 With `CLOUD_ENV`, the Workers read the same address, Namespace, API key and certificate settings, but only the Python Worker has been run against Temporal Cloud. The PHP Worker can't connect yet: RoadRunner takes its TLS settings from `.rr.yaml`, which doesn't set them.
 
@@ -91,7 +91,7 @@ This starts the worker with an encryption codec and a codec server on http://loc
 - To decrypt, click the 3D glasses icon in the Temporal UI and set the codec endpoint to `http://localhost:8081`
 - Payloads are decrypted client-side in your browser — nothing goes back through the Temporal server
 
-The backend does not use the codec. It starts workflows and sends signals to Temporal, but all sensitive data flows through the worker which handles encryption/decryption. The worker communicates results back to the backend via plain HTTP (internal API), outside of Temporal's data path.
+The server does not use the codec. It starts workflows and sends signals to Temporal, so a Workflow's start input stays readable; the Activity inputs and results are encrypted by the worker. The worker reports progress back to the server over plain HTTP on its internal port, 8001, outside of Temporal's data path.
 
 ## Temporal Cloud
 
@@ -110,7 +110,7 @@ The env file supports two authentication methods:
 | **API Key** (preferred) | `TEMPORAL_ADDRESS`, `TEMPORAL_NAMESPACE`, `TEMPORAL_API_KEY` |
 | **mTLS certificates** | `TEMPORAL_ADDRESS`, `TEMPORAL_NAMESPACE`, `TEMPORAL_CERT_PATH`, `TEMPORAL_KEY_PATH` |
 
-With `CLOUD_ENV`, no local Temporal server is started. The worker and backend connect directly to your Cloud namespace. Combine with `ENCRYPT=1` for encrypted payloads on Cloud.
+With `CLOUD_ENV`, no local Temporal server is started. The worker and the server connect directly to your Cloud namespace. Combine with `ENCRYPT=1` for encrypted payloads on Cloud.
 
 ## AWS Lambda Worker Container
 
@@ -137,7 +137,7 @@ Set these Lambda environment variables when deploying the image:
 | `TEMPORAL_WORKER_DEPLOYMENT_NAME` | Worker Deployment name, defaults to `banking-transfer-demo` |
 | `TEMPORAL_WORKER_BUILD_ID` | Worker Deployment Version build ID; must match the version registered in Temporal |
 | `TEMPORAL_WORKER_VERSIONING_BEHAVIOR` | `PINNED` by default; can be `AUTO_UPGRADE` |
-| `BANKING_BACKEND_URL` | Reachable backend URL for UI events and approvals |
+| `BANKING_BACKEND_URL` | The server's internal port, 8001, as the Lambda reaches it, for UI events and approvals. Keep that port off the internet |
 | `BANKING_ENCRYPT` | Set to `1` to keep payload encryption enabled |
 
 For mTLS, the handler also supports the existing `TEMPORAL_CERT_PATH` / `TEMPORAL_KEY_PATH` variables and the SDK names `TEMPORAL_TLS_CLIENT_CERT_PATH` / `TEMPORAL_TLS_CLIENT_KEY_PATH`, as long as the cert and key files are available inside the Lambda runtime.
@@ -186,12 +186,12 @@ The other Workers use one Workflow for all six scenarios, branching the same way
 
 Each browser gets its own demo, so presenters sharing a deployment don't see or reset each other's work:
 
-- The server sets an HttpOnly `banking_session` cookie holding a random ID it minted. It keeps that browser's scenario, transfers, events and pending approvals in memory. A cookie the API didn't mint, or doesn't remember, gets a new session.
-- A new session starts on **Happy Path**. A background sweep drops a session idle for 30 minutes (`BANKING_SESSION_TTL`) with its transfers and event streams, and an API restart drops them all. Memory stays bounded under a flood: at 5,000 sessions (`BANKING_MAX_SESSIONS`) a new one evicts the most idle, and past 20 transfers (`BANKING_MAX_TRANSFERS_PER_SESSION`) a session drops its oldest finished transfer; a running one is never dropped. Reset and a scenario change also close the session's streams. There's no close-tab beacon: every tab of a browser shares the cookie, so one tab closing mustn't wipe the others.
+- The server sets an HttpOnly `banking_session` cookie holding a random ID it minted. It keeps that browser's scenario, transfers, events and pending approvals in memory. A cookie the server didn't mint, or doesn't remember, gets a new session.
+- A new session starts on **Happy Path**. A background sweep drops a session idle for 30 minutes (`BANKING_SESSION_TTL`) with its transfers and event streams, and a server restart drops them all. Memory stays bounded under a flood: at 5,000 sessions (`BANKING_MAX_SESSIONS`) a new one evicts the most idle, and past 20 transfers (`BANKING_MAX_TRANSFERS_PER_SESSION`) a session drops its oldest finished transfer; a running one is never dropped. Reset and a scenario change also close the session's streams. There's no close-tab beacon: every tab of a browser shares the cookie, so one tab closing mustn't wipe the others.
 - Workflow IDs are `transfer-<task queue>-<session tag>-<transfer id>`. The transfer ID is a UUID. The session tag is a hash of the session ID, so the ID itself never reaches Temporal. Each Workflow has a 5-minute execution timeout (`BANKING_WORKFLOW_EXECUTION_TIMEOUT`), so a stuck transfer doesn't stay Running.
 - Activities report progress and approvals to `/api/internal/*` by Workflow ID, and the server routes each report to the session that started the transfer. Those routes are served only on the internal port, 8001, which Compose doesn't publish; the public port, 8000, has no `/api/internal` routes. Every listener on a transfer's event stream gets every event, and a reconnect replays them.
 
-The demo supports the tmprl-demo.cloud catalog's crashable workspaces. A crashable workspace sets `TEMPORAL_TASK_QUEUE` to `MoneyTransfer-<workspace id>` on the API and the Worker, and the Workflow ID carries the queue, so workspaces sharing a Namespace don't collide. The catalog can then delete the Worker, or scale it to zero, while the app and API stay up. Every Activity has a 5-second start-to-close timeout and unlimited retries, so a transfer waits out a missing Worker and carries on when one returns.
+The demo supports the tmprl-demo.cloud catalog's crashable workspaces. Each crashable workspace runs on its own Temporal dev server, which the catalog points the server and the Worker at with `TEMPORAL_ADDRESS`, `TEMPORAL_NAMESPACE` and `TEMPORAL_UI_URL`, so its transfers don't mix with anyone else's. The catalog can delete the Worker, or scale it to zero, while the app stays up. The server still honours `TEMPORAL_TASK_QUEUE` (default `MoneyTransfer`) and puts the queue in the Workflow ID, for deployments that share a Namespace on separate queues. Every Activity has a 5-second start-to-close timeout and unlimited retries, so a transfer waits out a missing Worker and carries on when one returns.
 
 ## Limits for public traffic
 
@@ -217,7 +217,6 @@ The client IP is the TCP peer unless that peer is a trusted proxy; then it is th
 ├── frontend/              # React 19 + Vite + TypeScript + Tailwind 4
 │   └── src/components/    # PhoneFrame, TransferTracker, BankOperations, etc.
 ├── server/                # Go server: the SPA, the browser API and the Workers' callbacks
-├── backend/               # The previous FastAPI backend (Python), no longer run by Compose
 ├── workflows/
 │   ├── python/            # Python worker — two workflow classes + activities
 │   │   └── src/banking_workflows/
@@ -232,7 +231,8 @@ The client IP is the TCP peer unless that peer is a trusted proxy; then it is th
 │   └── rust/              # Rust worker
 ├── docker/                # Dockerfiles (with test stages)
 ├── docker-compose.yml     # Dev server (local profile), backend (the Go server), worker, codec-server (encrypt profile)
-├── docker-compose.dev.yml # Source mounts for make dev
+├── docker-compose.dev.yml # make dev: the Vite dev server, the server's rebuild on save, Worker source mounts
+├── deploy/k8s/           # Direct Kubernetes deploy of the server and the Python Worker
 ├── Makefile               # make help lists the targets
 └── scripts/start.sh       # Launcher for running without Docker
 ```
@@ -240,13 +240,13 @@ The client IP is the TCP peer unless that peer is a trusted proxy; then it is th
 ## Development
 
 ```bash
-make dev     # The stack plus a Vite dev server on :5173 that reloads on save
-make test    # go vet and go test -race on the server; Ruff and pytest on the Python packages; type-check, ESLint and build the frontend
+make dev     # The stack plus a Vite dev server on :5173; the server rebuilds when a file under server/ changes
+make test    # go vet and go test -race on the server; Ruff on the Python Worker; type-check, ESLint and build the frontend
 ```
 
 `make test` doesn't cover the other Workers. `make worker WORKER=<language>` compiles one in its image. The excerpts in `frontend/src/data/workflowCode.ts` are copied by hand, so update them when a Workflow changes.
 
-The Worker doesn't reload in `make dev`. Restart the Python Worker after an edit with `docker compose restart worker-python`, and rebuild the others with `make worker WORKER=<language>`.
+In `make dev`, a save under `server/` rebuilds and restarts the server in a few seconds, which forgets every browser's session, and Vite reloads the app. Use the app on :5173: the copy on :8000 is the one built into the server. The Worker doesn't reload. Restart the Python Worker after an edit with `docker compose restart worker-python`, and rebuild the others with `make worker WORKER=<language>`.
 
 ### Without Docker
 
@@ -255,17 +255,17 @@ The Worker doesn't reload in `make dev`. Restart the Python Worker after an edit
 uv sync --all-packages && cd frontend && npm install
 
 # Run individual services
-temporal server start-dev                                                                # Temporal on :7233
-uv run --package banking-demo-backend server                                             # FastAPI on :8000
-BANKING_BACKEND_URL=http://localhost:8000 uv run --package banking-demo-workflows worker  # Python worker
-cd frontend && npm run dev                                                               # Vite on :5173
+temporal server start-dev --search-attribute Step=Keyword                                # Temporal on :7233
+cd server && go run .                                                                    # The server: API on :8000, Worker callbacks on :8001
+BANKING_BACKEND_URL=http://localhost:8001 uv run --package banking-demo-workflows worker  # Python worker
+cd frontend && npm run dev                                                               # Vite on :5173, proxying /api to :8000
 
 # With encryption
-BANKING_ENCRYPT=1 BANKING_BACKEND_URL=http://localhost:8000 uv run --package banking-demo-workflows worker
+BANKING_ENCRYPT=1 BANKING_BACKEND_URL=http://localhost:8001 uv run --package banking-demo-workflows worker
 uv run python -m banking_workflows.codec_server                                          # Codec server on :8081
 ```
 
-`./scripts/start.sh --worker <language>` picks the Worker. Without Docker that needs the language's own toolchain: Go 1.26, Node 22, JDK 21 with Gradle, .NET 8, Ruby 3.4 with Bundler, PHP 8.4 with Composer and RoadRunner, or Rust 1.92 with `protoc`.
+`go run .` builds the server without the app inside, so it answers the API and Vite serves the app. `./scripts/start.sh --worker <language>` picks the Worker. Without Docker that needs the language's own toolchain: Go 1.26, Node 22, JDK 21 with Gradle, .NET 8, Ruby 3.4 with Bundler, PHP 8.4 with Composer and RoadRunner, or Rust 1.92 with `protoc`.
 
 ## Settings
 
