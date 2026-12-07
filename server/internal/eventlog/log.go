@@ -21,8 +21,16 @@ type Event struct {
 	Timestamp   string  `json:"timestamp"`
 }
 
+// WorkflowStep and TimedOut make the update the server adds when a
+// transfer's Workflow execution timeout closes it before any update ended it.
+// No Worker sends that status.
+const (
+	WorkflowStep = "workflow"
+	TimedOut     = "timed_out"
+)
+
 // FinalStatus reports whether the update ends the transfer, and how:
-// completed, reversed or failed.
+// completed, reversed, failed or timed_out.
 func (e Event) FinalStatus() (string, bool) {
 	switch {
 	case e.Status == "completed" && e.Step == "send_notification_success":
@@ -35,6 +43,12 @@ func (e Event) FinalStatus() (string, bool) {
 	case e.Status == "failed" && e.Step == "validate":
 		// Nothing was withdrawn yet, so there's nothing to compensate.
 		return "failed", true
+	case e.Status == "failed" && e.Step == "approval_wait":
+		// Denied, or nobody approved in time: the Workflow fails with
+		// ApprovalTimeout and nothing is reversed.
+		return "failed", true
+	case e.Status == TimedOut && e.Step == WorkflowStep:
+		return TimedOut, true
 	}
 	return "", false
 }
@@ -80,11 +94,27 @@ func (l *Log) Done() <-chan struct{} {
 func (l *Log) Append(e Event) int {
 	l.mu.Lock()
 	defer l.mu.Unlock()
+	return l.appendLocked(e)
+}
+
+func (l *Log) appendLocked(e Event) int {
 	id := len(l.entries) + 1
 	l.entries = append(l.entries, Entry{ID: id, Event: e})
 	close(l.changed)
 	l.changed = make(chan struct{})
 	return id
+}
+
+// AppendUnlessEnded adds the event, as Append does, unless the log's last
+// event already ends the transfer. It reports whether it added the event.
+func (l *Log) AppendUnlessEnded(e Event) bool {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	if l.endedLocked() {
+		return false
+	}
+	l.appendLocked(e)
+	return true
 }
 
 // Since returns the entries after the given ID, and a channel that is closed
@@ -108,6 +138,10 @@ func (l *Log) Since(after int) ([]Entry, <-chan struct{}) {
 func (l *Log) Ended() bool {
 	l.mu.Lock()
 	defer l.mu.Unlock()
+	return l.endedLocked()
+}
+
+func (l *Log) endedLocked() bool {
 	if len(l.entries) == 0 {
 		return false
 	}

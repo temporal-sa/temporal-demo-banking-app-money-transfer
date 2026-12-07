@@ -71,7 +71,9 @@ func (s *Server) approve(w http.ResponseWriter, r *http.Request, sess *session.S
 }
 
 // deny takes the transfer off the pending approvals and sends nothing: the
-// Workflow waits out its approval time and fails with ApprovalTimeout.
+// Workflow waits out its approval time and fails with ApprovalTimeout, and the
+// withdrawal isn't reversed. The denial ends the transfer's stream at once; its
+// place among the open transfers is freed when the Worker reports the timeout.
 func (s *Server) deny(w http.ResponseWriter, r *http.Request, sess *session.Session) {
 	t, ok := s.pendingTransfer(w, r, sess)
 	if !ok {
@@ -85,9 +87,14 @@ func (s *Server) deny(w http.ResponseWriter, r *http.Request, sess *session.Sess
 // approvalEvent is the approval step's update when the server, not the Worker,
 // knows the outcome first.
 func approvalEvent(t *session.Transfer, status, detail string) eventlog.Event {
+	return newEvent(t, "approval_wait", status, detail)
+}
+
+// newEvent is a transfer's update, stamped now, as a single attempt.
+func newEvent(t *session.Transfer, step, status, detail string) eventlog.Event {
 	return eventlog.Event{
 		TransferID:  t.ID,
-		Step:        "approval_wait",
+		Step:        step,
 		Status:      status,
 		Attempt:     1,
 		MaxAttempts: 1,

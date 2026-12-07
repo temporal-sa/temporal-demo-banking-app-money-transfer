@@ -157,6 +157,9 @@ func TestDenyClearsTheApprovalWithoutASignal(t *testing.T) {
 	if got := detail(t, e); got != "Transfer denied — will timeout and compensate" {
 		t.Errorf("detail = %q", got)
 	}
+	if done := s.next(); done.name != "transfer_complete" || !strings.Contains(done.data, `"failed"`) {
+		t.Errorf("after the denial the stream got %s %s, want transfer_complete failed", done.name, done.data)
+	}
 	if got := a.temporal.sent(); len(got) != 0 {
 		t.Errorf("Signals sent = %+v, want none: the Workflow times out", got)
 	}

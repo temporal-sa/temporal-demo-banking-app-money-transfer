@@ -3,6 +3,7 @@ package httpapi_test
 import (
 	"encoding/json"
 	"net/http"
+	"strings"
 	"testing"
 	"time"
 )
@@ -71,6 +72,8 @@ func TestTheStreamEndsWithTheTransfersFinalStatus(t *testing.T) {
 		{"send_notification_success", "completed", "completed"},
 		{"undo_withdraw", "completed", "reversed"},
 		{"validate", "failed", "failed"},
+		// The approval timed out: the Workflow fails with ApprovalTimeout.
+		{"approval_wait", "failed", "failed"},
 	} {
 		t.Run(c.final+" after "+c.step, func(t *testing.T) {
 			a := newApp(t)
@@ -91,6 +94,58 @@ func TestTheStreamEndsWithTheTransfersFinalStatus(t *testing.T) {
 				t.Error("the stream stayed open after the transfer ended")
 			}
 		})
+	}
+}
+
+func TestATransferPastItsExecutionTimeoutEndsAsTimedOut(t *testing.T) {
+	cfg := testConfig()
+	cfg.WorkflowExecutionTimeout = 300 * time.Millisecond
+	a := newAppWith(t, cfg)
+	b := a.browser()
+	transfer := b.startTransfer()
+	s := b.stream(transfer.TransferID, "")
+	a.workerEvent(transfer.WorkflowID, "withdraw", "completed")
+
+	// No update ever ends this transfer (Bug in Workflow, say), but its
+	// Workflow's execution timeout closes it.
+	step(t, s.next())
+	update := s.next()
+	if got := step(t, update); got != "workflow/timed_out" {
+		t.Errorf("at the deadline the stream got %s, want workflow/timed_out", got)
+	}
+	var ev struct {
+		Error *string `json:"error"`
+	}
+	_ = json.Unmarshal([]byte(update.data), &ev)
+	if ev.Error == nil || *ev.Error == "" {
+		t.Errorf("the timeout update %s carries no error for the phone to show", update.data)
+	}
+	done := s.next()
+	if done.name != "transfer_complete" || !strings.Contains(done.data, `"timed_out"`) {
+		t.Errorf("got %s %s, want transfer_complete with final_status timed_out", done.name, done.data)
+	}
+	if !s.closed() {
+		t.Error("the stream stayed open after the deadline")
+	}
+}
+
+func TestATransferThatFinishedInTimeGetsNoTimeout(t *testing.T) {
+	cfg := testConfig()
+	cfg.WorkflowExecutionTimeout = 200 * time.Millisecond
+	a := newAppWith(t, cfg)
+	b := a.browser()
+	transfer := b.startTransfer()
+	a.workerEvent(transfer.WorkflowID, "send_notification_success", "completed")
+	time.Sleep(300 * time.Millisecond)
+
+	s := b.stream(transfer.TransferID, "")
+
+	step(t, s.next())
+	if done := s.next(); done.name != "transfer_complete" || !strings.Contains(done.data, `"completed"`) {
+		t.Errorf("got %s %s, want transfer_complete completed", done.name, done.data)
+	}
+	if !s.closed() {
+		t.Error("the stream stayed open")
 	}
 }
 

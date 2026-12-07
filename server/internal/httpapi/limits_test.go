@@ -284,6 +284,19 @@ func TestABrowserPastItsOpenTransferCapIsRefusedUntilOneFinishes(t *testing.T) {
 	}
 }
 
+func TestATimedOutApprovalFreesItsPlace(t *testing.T) {
+	cfg := unthrottled()
+	cfg.Limits.MaxOpenTransfersPerSession = 1
+	a := newAppWith(t, cfg)
+	b := a.browser()
+	b.useScenario("human_in_the_loop")
+	transfer := b.startTransfer()
+
+	a.workerEvent(transfer.WorkflowID, "approval_wait", "failed")
+
+	b.startTransfer()
+}
+
 func TestPastTheOverallOpenTransferCapStartsAreRefusedUntilOneFinishes(t *testing.T) {
 	cfg := unthrottled()
 	cfg.Limits.MaxOpenTransfers = 2
