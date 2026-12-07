@@ -49,16 +49,16 @@ dev: ## Start the stack plus a Vite dev server on :5173 that reloads on save
 worker: ## Rebuild and restart the Worker alone, as after the fix in beat 5
 	$(COMPOSE) up --build --detach --wait worker-$(WORKER)
 
-reset: ## Terminate running transfers and clear the API's memory (local dev server only)
+reset: ## Terminate running transfers and clear the server's memory (local dev server only)
 	@if [ -n "$(CLOUD_ENV)" ]; then echo "make reset only works on the local dev server"; exit 1; fi
 	docker compose --profile local exec temporal temporal --disable-config-file workflow terminate \
 		--query 'ExecutionStatus="Running"' --reason "make reset" --yes
 	docker compose restart backend
 
-test: ## Vet and race-test the server; lint and test the Python code; type-check, lint and build the frontend
+test: ## Vet and race-test the server; lint the Python Worker; type-check, lint and build the frontend
 	docker build --target test --file docker/server.Dockerfile .
 	docker build --target frontend-test --file docker/server.Dockerfile .
-	docker build --target test --file docker/backend.Dockerfile .
+	docker build --target test --file docker/worker-python.Dockerfile .
 
 logs: ## Follow the logs of every running service
 	$(COMPOSE) logs --follow
