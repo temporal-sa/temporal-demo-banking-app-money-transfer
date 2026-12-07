@@ -48,9 +48,16 @@ func run(log *slog.Logger) error {
 		"max_open_transfers_per_session", l.MaxOpenTransfersPerSession, "max_open_transfers", l.MaxOpenTransfers,
 		"trusted_proxies", l.TrustedProxies)
 
+	sessions := session.NewStore()
+	sessions.Limits = session.Limits{
+		SessionTTL:             cfg.SessionTTL,
+		MaxSessions:            cfg.MaxSessions,
+		MaxTransfersPerSession: cfg.MaxTransfersPerSession,
+		TransferLifetime:       cfg.WorkflowExecutionTimeout,
+	}
 	srv := &httpapi.Server{
 		Config:   cfg,
-		Sessions: session.NewStore(),
+		Sessions: sessions,
 		Temporal: tc,
 		SPA:      web.SPA(),
 		Log:      log,
@@ -61,6 +68,23 @@ func run(log *slog.Logger) error {
 
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt, syscall.SIGTERM)
 	defer stop()
+
+	// Sweep a few times per TTL, so a session goes soon after it expires, but
+	// at most once a minute.
+	sweepEvery := min(max(cfg.SessionTTL/4, time.Second), time.Minute)
+	sweepCtx, stopSweeping := context.WithCancel(ctx)
+	sweeperDone := make(chan struct{})
+	go func() {
+		defer close(sweeperDone)
+		ticker := time.NewTicker(sweepEvery)
+		defer ticker.Stop()
+		sessions.RunSweeper(sweepCtx, ticker.C, func(evicted, left int) {
+			log.Info("swept idle sessions", "evicted", evicted, "sessions", left,
+				"transfers", sessions.IndexedTransfers())
+		})
+	}()
+	log.Info("evicting idle sessions", "ttl", cfg.SessionTTL, "every", sweepEvery,
+		"max_sessions", cfg.MaxSessions, "max_transfers_per_session", cfg.MaxTransfersPerSession)
 
 	errs := make(chan error, 2)
 	for name, s := range map[string]*http.Server{"public": public, "internal": internal} {
@@ -82,5 +106,7 @@ func run(log *slog.Logger) error {
 	// Open event streams don't end on their own, so don't wait long for them.
 	_ = public.Shutdown(shutdown)
 	_ = internal.Shutdown(shutdown)
+	stopSweeping()
+	<-sweeperDone
 	return err
 }

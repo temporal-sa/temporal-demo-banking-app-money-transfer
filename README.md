@@ -187,7 +187,7 @@ The other Workers use one Workflow for all six scenarios, branching the same way
 Each browser gets its own demo, so presenters sharing a deployment don't see or reset each other's work:
 
 - The server sets an HttpOnly `banking_session` cookie holding a random ID it minted. It keeps that browser's scenario, transfers, events and pending approvals in memory. A cookie the API didn't mint, or doesn't remember, gets a new session.
-- A new session starts on **Happy Path**. Sessions idle for two hours are dropped, and an API restart drops them all.
+- A new session starts on **Happy Path**. A background sweep drops a session idle for 30 minutes (`BANKING_SESSION_TTL`) with its transfers and event streams, and an API restart drops them all. Memory stays bounded under a flood: at 5,000 sessions (`BANKING_MAX_SESSIONS`) a new one evicts the most idle, and past 20 transfers (`BANKING_MAX_TRANSFERS_PER_SESSION`) a session drops its oldest finished transfer; a running one is never dropped. Reset and a scenario change also close the session's streams. There's no close-tab beacon: every tab of a browser shares the cookie, so one tab closing mustn't wipe the others.
 - Workflow IDs are `transfer-<task queue>-<session tag>-<transfer id>`. The transfer ID is a UUID. The session tag is a hash of the session ID, so the ID itself never reaches Temporal. Each Workflow has a 5-minute execution timeout (`BANKING_WORKFLOW_EXECUTION_TIMEOUT`), so a stuck transfer doesn't stay Running.
 - Activities report progress and approvals to `/api/internal/*` by Workflow ID, and the server routes each report to the session that started the transfer. Those routes are served only on the internal port, 8001, which Compose doesn't publish; the public port, 8000, has no `/api/internal` routes. Every listener on a transfer's event stream gets every event, and a reconnect replays them.
 
@@ -203,7 +203,7 @@ The public port protects a public deployment, and its Temporal usage, from abuse
 | `BANKING_TRANSFER_RATE_LIMIT_RPS`, `BANKING_TRANSFER_RATE_LIMIT_BURST` | 1, 5 | Transfer starts per second per client IP. Over it: 429 with `Retry-After`. |
 | `BANKING_MAX_BODY_BYTES` | 4096 | Request body size. Over it: 413. |
 | `BANKING_MIN_TRANSFER_AMOUNT`, `BANKING_MAX_TRANSFER_AMOUNT` | 0.01, 1000000 | A transfer's amount. Outside it, an unknown account or the same account twice: 422, and no Workflow starts. |
-| `BANKING_MAX_OPEN_TRANSFERS_PER_SESSION` | 3 | Unfinished transfers per browser. Over it: 429 until one finishes. |
+| `BANKING_MAX_OPEN_TRANSFERS_PER_SESSION` | 3 | Unfinished transfers per browser. Over it: 429 until one finishes. (`BANKING_MAX_TRANSFERS_PER_SESSION` bounds the transfers a session remembers, not the ones it may start.) |
 | `BANKING_MAX_OPEN_TRANSFERS` | 300 | Unfinished transfers on the server. Over it: 503 until one finishes. |
 | `BANKING_TRUSTED_PROXIES` | none | Comma-separated IPs or CIDRs whose `X-Forwarded-For` is believed. |
 
