@@ -50,7 +50,7 @@ func main() {
 	for _, name := range transfer.WorkflowTypes {
 		w.RegisterWorkflowWithOptions(transfer.AccountTransfer, workflow.RegisterOptions{Name: name})
 	}
-	w.RegisterActivity(&transfer.Activities{Backend: transfer.NewBackendClient(os.Getenv("BANKING_BACKEND_URL"))})
+	w.RegisterActivity(&transfer.Activities{Backend: transfer.NewBackendClient(os.Getenv("BANKING_BACKEND_URL"), nil)})
 
 	log.Printf("Go worker started, listening on task queue: %s", taskQueue)
 	if err := w.Run(worker.InterruptCh()); err != nil {
