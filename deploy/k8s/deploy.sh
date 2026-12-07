@@ -14,8 +14,14 @@ TEMPORAL_CLOUD_NAMESPACE="${TEMPORAL_CLOUD_NAMESPACE:-${TEMPORAL_NAMESPACE:-demo
 TEMPORAL_ADDRESS_VALUE="${TEMPORAL_ADDRESS:-${TEMPORAL_ENDPOINT:-${TEMPORAL_CLOUD_NAMESPACE}.tmprl.cloud:7233}}"
 TEMPORAL_TASK_QUEUE_VALUE="${TEMPORAL_TASK_QUEUE:-MoneyTransfer}"
 # The ingress controller's pod or VPC range. Unset, every client shares the
-# proxy's IP, and so its rate limit.
+# proxy's IP, and so its rate limit: deploy.sh refuses that unless
+# BANKING_ALLOW_SHARED_RATE_LIMIT=1.
 TRUSTED_PROXIES="${BANKING_TRUSTED_PROXIES:-}"
+# The Temporal UI the app links to, and the Namespace as that UI names it.
+# Empty, the server picks Temporal Cloud's UI for a tmprl.cloud address and
+# TEMPORAL_NAMESPACE.
+TEMPORAL_UI_URL_VALUE="${TEMPORAL_UI_URL:-}"
+TEMPORAL_UI_NAMESPACE_VALUE="${TEMPORAL_UI_NAMESPACE:-}"
 TAG="${IMAGE_TAG:-$(date +%Y%m%d-%H%M%S)}"
 BUILD_IMAGES="${BUILD_IMAGES:-1}"
 
@@ -25,6 +31,23 @@ WORKER_IMAGE="${REGISTRY}/${WORKER_REPO}"
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/../.." && pwd)"
 
 cd "${ROOT}"
+
+if [[ -z "${TRUSTED_PROXIES}" ]]; then
+  cat >&2 <<'MSG'
+BANKING_TRUSTED_PROXIES is empty.
+
+Without it the server can't see each visitor's IP behind the ingress, so
+every visitor shares one rate limit and one busy visitor throttles the
+rest. Set it to the ingress controller's pod or VPC range, for example
+BANKING_TRUSTED_PROXIES=10.0.0.0/16.
+
+To deploy with one shared limit anyway, set BANKING_ALLOW_SHARED_RATE_LIMIT=1.
+MSG
+  if [[ "${BANKING_ALLOW_SHARED_RATE_LIMIT:-}" != "1" ]]; then
+    exit 1
+  fi
+  echo "WARNING: deploying with BANKING_TRUSTED_PROXIES empty; every visitor shares one rate limit." >&2
+fi
 
 ensure_ecr_repo() {
   local repo="$1"
@@ -41,6 +64,8 @@ apply_configmap() {
     --from-literal=TEMPORAL_ADDRESS="${TEMPORAL_ADDRESS_VALUE}" \
     --from-literal=TEMPORAL_NAMESPACE="${TEMPORAL_CLOUD_NAMESPACE}" \
     --from-literal=TEMPORAL_TASK_QUEUE="${TEMPORAL_TASK_QUEUE_VALUE}" \
+    --from-literal=TEMPORAL_UI_URL="${TEMPORAL_UI_URL_VALUE}" \
+    --from-literal=TEMPORAL_UI_NAMESPACE="${TEMPORAL_UI_NAMESPACE_VALUE}" \
     --dry-run=client \
     --output yaml \
     | kubectl apply -f -

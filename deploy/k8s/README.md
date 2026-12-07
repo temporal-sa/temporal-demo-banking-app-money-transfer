@@ -25,4 +25,6 @@ BANKING_TRUSTED_PROXIES=10.0.0.0/16 \
 ./deploy/k8s/deploy.sh
 ```
 
-Set `BANKING_TRUSTED_PROXIES` to the ingress controller's pod or VPC range, so the server's per-IP rate limits see each client's address; unset, every visitor shares the proxy's address and its limit. The README's "Limits for public traffic" lists every limit the server takes. `deploy.sh` deletes the `banking-app-backend` and `banking-app-frontend` Deployments and the `backend` and `banking-app-frontend` Services left by the Python API.
+Set `BANKING_TRUSTED_PROXIES` to the ingress controller's pod or VPC range, so the server's per-IP rate limits see each client's address; unset, every visitor shares the proxy's address and its limit, so `deploy.sh` stops with an error. To deploy like that anyway, set `BANKING_ALLOW_SHARED_RATE_LIMIT=1`, and `deploy.sh` warns and goes on.
+
+The app links each transfer to its execution in the Temporal UI. By default the links go to Temporal Cloud's UI (`https://cloud.temporal.io`) for a `tmprl.cloud` address, in `TEMPORAL_CLOUD_NAMESPACE`. To send visitors to another UI, such as a public one they can open without a Temporal Cloud login, set `TEMPORAL_UI_URL`, and `TEMPORAL_UI_NAMESPACE` if that UI names the Namespace differently; `deploy.sh` writes both to the `banking-app-config` ConfigMap. The README's "Limits for public traffic" lists every limit the server takes. `deploy.sh` deletes the `banking-app-backend` and `banking-app-frontend` Deployments and the `backend` and `banking-app-frontend` Services left by the Python API.
