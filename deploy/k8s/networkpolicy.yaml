@@ -1,0 +1,25 @@
+# Lets only the Worker reach the server's internal port. Anything may reach the
+# public port, which is how the ingress controller gets in. Enforced only where
+# the cluster's network plugin supports NetworkPolicy.
+apiVersion: networking.k8s.io/v1
+kind: NetworkPolicy
+metadata:
+  name: banking-app-server
+  namespace: temporal-banking-app
+spec:
+  podSelector:
+    matchLabels:
+      app: banking-app
+      component: server
+  policyTypes:
+    - Ingress
+  ingress:
+    - ports:
+        - port: 8000
+    - from:
+        - podSelector:
+            matchLabels:
+              app: banking-app
+              component: worker-python
+      ports:
+        - port: 8001

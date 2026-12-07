@@ -18,7 +18,9 @@ COPY server/go.mod server/go.sum ./
 RUN go mod download
 COPY server/ .
 COPY --from=frontend /app/dist ./web/spa
-RUN CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /server .
+# The build cache keeps the rebuild after a save in `make dev` quick.
+RUN --mount=type=cache,target=/root/.cache/go-build \
+    CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /server .
 
 # The race detector needs cgo, which the Alpine image lacks: `make test`
 FROM golang:1.26 AS test

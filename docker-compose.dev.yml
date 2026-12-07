@@ -1,11 +1,19 @@
-# Edit loop for `make dev`: source mounts over docker-compose.yml.
+# Edit loop for `make dev`, which runs `docker compose up --watch` over docker-compose.yml.
 # The frontend runs the Vite dev server on :5173 with hot reload, proxying /api to the server.
-# The server also serves its own built copy of the app on :8000; rebuild it after a Go edit with
-# `docker compose up --build --detach backend`.
+# A save under server/ rebuilds and restarts the server, which forgets every browser's session.
+# The server's own built copy of the app on :8000 only changes on that rebuild; use :5173.
 # The Worker doesn't reload; restart it after an edit with `docker compose restart worker-python`.
 # Only the Python Worker gets source mounts. For the others, rebuild with `make worker WORKER=<language>`.
 
 services:
+  backend:
+    develop:
+      watch:
+        - path: ./server
+          action: rebuild
+          ignore:
+            - web/spa/
+
   worker-python:
     volumes:
       - ./workflows/python/src:/app/workflows/python/src

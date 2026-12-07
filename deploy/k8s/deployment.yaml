@@ -1,79 +1,37 @@
 apiVersion: apps/v1
 kind: Deployment
 metadata:
-  name: banking-app-frontend
+  name: banking-app-server
   namespace: temporal-banking-app
   labels:
     app: banking-app
-    component: frontend
+    component: server
 spec:
   replicas: 1
   selector:
     matchLabels:
       app: banking-app
-      component: frontend
+      component: server
   template:
     metadata:
       labels:
         app: banking-app
-        component: frontend
+        component: server
     spec:
       automountServiceAccountToken: false
+      securityContext:
+        runAsNonRoot: true
       containers:
-        - name: frontend
-          image: 429214323166.dkr.ecr.us-west-1.amazonaws.com/temporal-banking-app-frontend:latest
-          imagePullPolicy: IfNotPresent
-          ports:
-            - name: http
-              containerPort: 5173
-          readinessProbe:
-            httpGet:
-              path: /
-              port: 5173
-            initialDelaySeconds: 5
-            periodSeconds: 10
-          livenessProbe:
-            httpGet:
-              path: /
-              port: 5173
-            initialDelaySeconds: 20
-            periodSeconds: 20
-          resources:
-            requests:
-              cpu: 50m
-              memory: 64Mi
-            limits:
-              cpu: 250m
-              memory: 128Mi
----
-apiVersion: apps/v1
-kind: Deployment
-metadata:
-  name: banking-app-backend
-  namespace: temporal-banking-app
-  labels:
-    app: banking-app
-    component: backend
-spec:
-  replicas: 1
-  selector:
-    matchLabels:
-      app: banking-app
-      component: backend
-  template:
-    metadata:
-      labels:
-        app: banking-app
-        component: backend
-    spec:
-      automountServiceAccountToken: false
-      containers:
-        - name: backend
+        - name: server
           image: 429214323166.dkr.ecr.us-west-1.amazonaws.com/temporal-banking-app:latest
           imagePullPolicy: IfNotPresent
           ports:
+            # The app and the browser API: the only port the ingress routes.
             - name: http
               containerPort: 8000
+            # The Worker callbacks: for the Worker in the cluster, never routed.
+            - name: internal
+              containerPort: 8001
           envFrom:
             - configMapRef:
                 name: banking-app-config
@@ -82,22 +40,27 @@ spec:
           readinessProbe:
             httpGet:
               path: /api/health
-              port: 8000
-            initialDelaySeconds: 10
+              port: http
+            initialDelaySeconds: 2
             periodSeconds: 10
           livenessProbe:
             httpGet:
               path: /api/health
-              port: 8000
-            initialDelaySeconds: 30
+              port: http
+            initialDelaySeconds: 10
             periodSeconds: 20
+          securityContext:
+            allowPrivilegeEscalation: false
+            readOnlyRootFilesystem: true
+            capabilities:
+              drop: ["ALL"]
           resources:
             requests:
-              cpu: 150m
-              memory: 256Mi
+              cpu: 50m
+              memory: 64Mi
             limits:
-              cpu: 750m
-              memory: 512Mi
+              cpu: 500m
+              memory: 256Mi
 ---
 apiVersion: apps/v1
 kind: Deployment
@@ -122,14 +85,8 @@ spec:
       automountServiceAccountToken: false
       containers:
         - name: worker
-          image: 429214323166.dkr.ecr.us-west-1.amazonaws.com/temporal-banking-app:latest
+          image: 429214323166.dkr.ecr.us-west-1.amazonaws.com/temporal-banking-app-worker-python:latest
           imagePullPolicy: IfNotPresent
-          command:
-            - uv
-            - run
-            - --package
-            - banking-demo-workflows
-            - worker
           envFrom:
             - configMapRef:
                 name: banking-app-config

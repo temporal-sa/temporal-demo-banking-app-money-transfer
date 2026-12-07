@@ -4,16 +4,12 @@ version = "0.1.0"
 requires-python = ">=3.12"
 dependencies = [
     "temporalio>=1.29",
-    "banking-demo-backend",
     "aiohttp>=3.9",
     "cryptography>=44.0",
 ]
 
 [project.scripts]
 worker = "banking_workflows.worker:main"
-
-[tool.uv.sources]
-banking-demo-backend = { workspace = true }
 
 [build-system]
 requires = ["hatchling"]
