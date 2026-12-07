@@ -58,6 +58,9 @@ export function useLiveEvents<T>(
 
     const connect = () => {
       if (closed) return;
+      // The server replays a stream's history to every new connection, so start
+      // over rather than append a second copy.
+      setEvents([]);
       const source = new EventSource(url);
       sourceRef.current = source;
 
