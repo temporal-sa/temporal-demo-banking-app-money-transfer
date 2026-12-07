@@ -49,7 +49,7 @@ func (s *Server) transferEvents(w http.ResponseWriter, r *http.Request, sess *se
 	// transfer, only needs the ending.
 	if last > 0 {
 		if prev, _ := t.Events.Since(last - 1); len(prev) > 0 {
-			if final, done := finalStatus(prev[0].Event); done {
+			if final, done := prev[0].Event.FinalStatus(); done {
 				writeComplete(w, final)
 				flusher.Flush()
 				return
@@ -68,7 +68,7 @@ func (s *Server) transferEvents(w http.ResponseWriter, r *http.Request, sess *se
 			data, _ := json.Marshal(e.Event)
 			fmt.Fprintf(w, "id: %d\nevent: transfer_update\ndata: %s\n\n", e.ID, data)
 			last = e.ID
-			if final, done := finalStatus(e.Event); done {
+			if final, done := e.Event.FinalStatus(); done {
 				writeComplete(w, final)
 				flusher.Flush()
 				return
@@ -103,7 +103,16 @@ func writeComplete(w http.ResponseWriter, final string) {
 	fmt.Fprintf(w, "event: transfer_complete\ndata: %s\n\n", data)
 }
 
-// finalStatus reports whether an update ends the transfer, and how.
-func finalStatus(e eventlog.Event) (string, bool) {
-	return e.FinalStatus()
+// newEvent is an update to a transfer, stamped now, as its step's only
+// attempt. The Worker's reports override what they say otherwise.
+func newEvent(t *session.Transfer, step, status, detail string) eventlog.Event {
+	return eventlog.Event{
+		TransferID:  t.ID,
+		Step:        step,
+		Status:      status,
+		Attempt:     1,
+		MaxAttempts: 1,
+		Detail:      detail,
+		Timestamp:   time.Now().Format(timestampLayout),
+	}
 }

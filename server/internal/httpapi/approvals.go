@@ -3,9 +3,7 @@ package httpapi
 import (
 	"encoding/json"
 	"net/http"
-	"time"
 
-	"github.com/temporal-sa/temporal-demo-banking-app-money-transfer/server/internal/eventlog"
 	"github.com/temporal-sa/temporal-demo-banking-app-money-transfer/server/internal/session"
 )
 
@@ -42,6 +40,10 @@ func (s *Server) pendingApprovals(w http.ResponseWriter, _ *http.Request, sess *
 // approveSignal is the Signal every SDK's Human in the Loop Workflow waits on.
 const approveSignal = "approveTransfer"
 
+// approvalStep is the step the Workers report the approval wait as; the
+// server reports the employee's decision on it too.
+const approvalStep = "approval_wait"
+
 // pendingTransfer returns the browser's own transfer if it waits for approval,
 // or writes the 404 the browser gets for anything else, another browser's
 // transfer included.
@@ -66,7 +68,7 @@ func (s *Server) approve(w http.ResponseWriter, r *http.Request, sess *session.S
 		return
 	}
 	s.Sessions.ClearApproval(t)
-	t.Events.Append(approvalEvent(t, "completed", "Transfer approved by bank operations"))
+	t.Events.Append(newEvent(t, approvalStep, "completed", "Transfer approved by bank operations"))
 	writeJSON(w, http.StatusOK, map[string]string{"status": "approved", "transfer_id": t.ID})
 }
 
@@ -80,27 +82,8 @@ func (s *Server) deny(w http.ResponseWriter, r *http.Request, sess *session.Sess
 		return
 	}
 	s.Sessions.ClearApproval(t)
-	t.Events.Append(approvalEvent(t, "failed", "Transfer denied — the Workflow fails with ApprovalTimeout when the approval window closes"))
+	t.Events.Append(newEvent(t, approvalStep, "failed", "Transfer denied — the Workflow fails with ApprovalTimeout when the approval window closes"))
 	writeJSON(w, http.StatusOK, map[string]string{"status": "denied", "transfer_id": t.ID})
-}
-
-// approvalEvent is the approval step's update when the server, not the Worker,
-// knows the outcome first.
-func approvalEvent(t *session.Transfer, status, detail string) eventlog.Event {
-	return newEvent(t, "approval_wait", status, detail)
-}
-
-// newEvent is a transfer's update, stamped now, as a single attempt.
-func newEvent(t *session.Transfer, step, status, detail string) eventlog.Event {
-	return eventlog.Event{
-		TransferID:  t.ID,
-		Step:        step,
-		Status:      status,
-		Attempt:     1,
-		MaxAttempts: 1,
-		Detail:      detail,
-		Timestamp:   time.Now().Format(timestampLayout),
-	}
 }
 
 // removeApproval takes a transfer off its browser's pending approvals when the

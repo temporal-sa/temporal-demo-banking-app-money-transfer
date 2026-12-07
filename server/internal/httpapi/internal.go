@@ -3,7 +3,6 @@ package httpapi
 import (
 	"encoding/json"
 	"net/http"
-	"time"
 
 	"github.com/temporal-sa/temporal-demo-banking-app-money-transfer/server/internal/eventlog"
 )
@@ -36,7 +35,7 @@ func (s *Server) workerEvent(w http.ResponseWriter, r *http.Request) {
 	}
 	// An update that ends a transfer frees its place among the open transfers,
 	// even when no session still has the transfer.
-	if _, done := finalStatus(eventlog.Event{Step: body.Step, Status: body.Status}); done {
+	if _, done := (eventlog.Event{Step: body.Step, Status: body.Status}).FinalStatus(); done {
 		s.open.release(body.WorkflowID)
 	}
 	t, ok := s.Sessions.TransferForWorkflow(body.WorkflowID)
@@ -45,16 +44,8 @@ func (s *Server) workerEvent(w http.ResponseWriter, r *http.Request) {
 		return
 	}
 
-	event := eventlog.Event{
-		TransferID:  t.ID,
-		Step:        body.Step,
-		Status:      body.Status,
-		Attempt:     1,
-		MaxAttempts: 1,
-		Error:       body.Error,
-		Detail:      body.Detail,
-		Timestamp:   time.Now().Format(timestampLayout),
-	}
+	event := newEvent(t, body.Step, body.Status, body.Detail)
+	event.Error = body.Error
 	if body.Attempt != nil {
 		event.Attempt = *body.Attempt
 	}

@@ -103,6 +103,9 @@ func (s *Server) reset(w http.ResponseWriter, _ *http.Request, sess *session.Ses
 	writeJSON(w, http.StatusOK, map[string]string{"status": "reset"})
 }
 
+// transferBodyDetail refuses a transfer body that isn't the expected object.
+const transferBodyDetail = "The body must be a JSON object with from_account, to_account and amount"
+
 type transferRequest struct {
 	FromAccount *string  `json:"from_account"`
 	ToAccount   *string  `json:"to_account"`
@@ -126,7 +129,7 @@ func (s *Server) validate(req transferRequest) string {
 	l := s.Config.Limits
 	switch {
 	case req.FromAccount == nil || req.ToAccount == nil || req.Amount == nil:
-		return "The body must be a JSON object with from_account, to_account and amount"
+		return transferBodyDetail
 	case !knownAccount(*req.FromAccount) || !knownAccount(*req.ToAccount):
 		return "Both accounts must be demo accounts from /api/accounts"
 	case *req.FromAccount == *req.ToAccount:
@@ -144,7 +147,7 @@ func formatAmount(v float64) string {
 
 func (s *Server) createTransfer(w http.ResponseWriter, r *http.Request, sess *session.Session) {
 	var req transferRequest
-	if !decodeBody(w, r, &req, "The body must be a JSON object with from_account, to_account and amount") {
+	if !decodeBody(w, r, &req, transferBodyDetail) {
 		return
 	}
 	if reason := s.validate(req); reason != "" {
