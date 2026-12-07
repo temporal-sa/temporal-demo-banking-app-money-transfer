@@ -37,6 +37,10 @@ type Transfer struct {
 	WorkflowType string
 	CreatedAt    time.Time
 	Events       *eventlog.Log
+
+	// pendingApproval is what the Worker registered while the transfer waits
+	// for a bank employee, or nil. Guarded by the Store's mutex.
+	pendingApproval map[string]any
 }
 
 // Session is one browser's demo. Read and change it through the Store.
