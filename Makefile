@@ -37,28 +37,28 @@ demo: ## Build the images and start the whole stack in the background
 	$(COMPOSE) up --build --detach --wait
 	@echo ""
 	@echo "  Worker:    $(WORKER)"
-	@echo "  App:       http://localhost:5173"
-	@echo "  API:       http://localhost:8000"
+	@echo "  App:       http://localhost:8000"
 	@echo "  Temporal:  $(if $(CLOUD_ENV),the Namespace in $(CLOUD_ENV),http://localhost:8233)"
 	$(if $(ENCRYPT),@echo "  Codec:     http://localhost:8081 (set it as the codec endpoint in the Temporal UI)")
 	@echo ""
 	@echo "  Stop it with: make down"
 
-dev: ## Start the stack with source mounts; the API and frontend reload on save
-	$(COMPOSE) --file docker-compose.yml --file docker-compose.dev.yml up --build
+dev: ## Start the stack plus a Vite dev server on :5173; the server and the app reload on save
+	$(COMPOSE) --file docker-compose.yml --file docker-compose.dev.yml up --build --watch
 
 worker: ## Rebuild and restart the Worker alone, as after the fix in beat 5
 	$(COMPOSE) up --build --detach --wait worker-$(WORKER)
 
-reset: ## Terminate running transfers and clear the API's memory (local dev server only)
+reset: ## Terminate running transfers and clear the server's memory (local dev server only)
 	@if [ -n "$(CLOUD_ENV)" ]; then echo "make reset only works on the local dev server"; exit 1; fi
 	docker compose --profile local exec temporal temporal --disable-config-file workflow terminate \
 		--query 'ExecutionStatus="Running"' --reason "make reset" --yes
 	docker compose restart backend
 
-test: ## Lint and unit-test the Python code; type-check, lint and build the frontend
-	docker build --target test --file docker/backend.Dockerfile .
-	docker build --target test --file docker/frontend.Dockerfile .
+test: ## Vet and race-test the server; lint the Python Worker; type-check, lint and build the frontend
+	docker build --target test --file docker/server.Dockerfile .
+	docker build --target frontend-test --file docker/server.Dockerfile .
+	docker build --target test --file docker/worker-python.Dockerfile .
 
 logs: ## Follow the logs of every running service
 	$(COMPOSE) logs --follow

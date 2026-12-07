@@ -27,12 +27,16 @@ export interface LiveEvents<T> {
   events: T[];
   /** Whatever the done event reported, once it has arrived. */
   finalStatus: string | null;
-  /** Connection health, for a freshness indicator. */
+  /** Connection health, for a freshness indicator. It stays "stale" once the
+   *  server ends an idle stream or reconnecting keeps failing. */
   state: StreamState;
   reset: () => void;
 }
 
 const MAX_BACKOFF_MS = 8000;
+// Reconnects in a row before giving up: a stream that's gone (its transfer
+// forgotten, or the server restarted) answers every reconnect with an error.
+const MAX_FAILURES = 5;
 
 export function useLiveEvents<T>(
   url: string | null,
@@ -58,6 +62,9 @@ export function useLiveEvents<T>(
 
     const connect = () => {
       if (closed) return;
+      // The server replays a stream's history to every new connection, so start
+      // over rather than append a second copy.
+      setEvents([]);
       const source = new EventSource(url);
       sourceRef.current = source;
 
@@ -83,11 +90,22 @@ export function useLiveEvents<T>(
         });
       }
 
+      // The server ended an idle stream. Reconnecting would only wait idle again.
+      source.addEventListener("timeout", () => {
+        closed = true;
+        source.close();
+        setState("stale");
+      });
+
       source.onerror = () => {
         source.close();
         if (closed) return;
         failures++;
         setState("stale");
+        if (failures > MAX_FAILURES) {
+          closed = true;
+          return;
+        }
         retry = setTimeout(connect, Math.min(2 ** failures * 1000, MAX_BACKOFF_MS));
       };
     };

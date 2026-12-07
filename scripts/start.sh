@@ -4,10 +4,10 @@ set -e
 # Banking Transfer Demo — Launcher
 # Usage: ./scripts/start.sh [--encrypt] [--cloud-env <path>] [--worker <language>]
 #
-# Prefers Docker for backend/worker/frontend.
+# Prefers Docker for the server and the Worker.
 # Falls back to running everything locally if Docker isn't available.
 #
-# With --cloud-env: worker and backend connect to Temporal Cloud (no local server).
+# With --cloud-env: the Worker and the server connect to Temporal Cloud (no local server).
 # Without: starts a local Temporal dev server.
 #
 # Options:
@@ -62,6 +62,7 @@ fi
 if command -v docker >/dev/null 2>&1 && docker compose version >/dev/null 2>&1; then
   MODE="docker"
 else
+  command -v go >/dev/null 2>&1 || MISSING+=("go           — https://go.dev/dl/")
   command -v uv >/dev/null 2>&1 || MISSING+=("uv           — https://docs.astral.sh/uv/")
   command -v npm >/dev/null 2>&1 || MISSING+=("node/npm     — https://nodejs.org/")
   MODE="local"
@@ -151,8 +152,12 @@ build_banner() {
   echo "  Banking Transfer Demo is running!"
   echo ""
   echo "  Worker:     $WORKER"
-  echo "  App:        http://localhost:5173"
-  echo "  API:        http://localhost:8000"
+  # In Docker the server serves the built app; locally Vite does, in front of the server.
+  if [ "$MODE" = "docker" ]; then
+    echo "  App:        http://localhost:8000"
+  else
+    echo "  App:        http://localhost:5173"
+  fi
   if [ -n "$CLOUD_ENV" ]; then
     echo "  Temporal:   $TEMPORAL_ADDRESS"
     echo "  Namespace:  $TEMPORAL_NAMESPACE"
@@ -194,12 +199,20 @@ else
   uv sync --all-packages --quiet 2>/dev/null || uv sync --all-packages
   (cd frontend && npm install --silent 2>/dev/null) || (cd frontend && npm install)
 
-  echo "Starting backend..."
-  uv run --package banking-demo-backend server &
+  # The server reads the SDK's names for the mTLS files; cloud.env uses the short ones.
+  # The internal port takes events and approvals for any transfer, so only
+  # this machine may reach it.
+  echo "Starting server..."
+  (cd "$ROOT_DIR/server" && \
+    BANKING_INTERNAL_ADDR=127.0.0.1:8001 \
+    TEMPORAL_TLS_CLIENT_CERT_PATH="${TEMPORAL_TLS_CLIENT_CERT_PATH:-${TEMPORAL_CERT_PATH:-}}" \
+    TEMPORAL_TLS_CLIENT_KEY_PATH="${TEMPORAL_TLS_CLIENT_KEY_PATH:-${TEMPORAL_KEY_PATH:-}}" \
+    go run .) &
   PIDS+=($!)
 
-  echo "Waiting for backend..."
-  for i in $(seq 1 15); do
+  # The first run compiles the server, so this waits longer than the rest.
+  echo "Waiting for server..."
+  for i in $(seq 1 120); do
     if curl -s http://localhost:8000/api/health >/dev/null 2>&1; then
       break
     fi
@@ -207,7 +220,7 @@ else
   done
 
   echo "Starting worker ($WORKER)..."
-  BANKING_ENCRYPT="${ENCRYPT}" BANKING_BACKEND_URL=http://localhost:8000 bash -c "$WORKER_CMD" &
+  BANKING_ENCRYPT="${ENCRYPT}" BANKING_BACKEND_URL=http://127.0.0.1:8001 bash -c "$WORKER_CMD" &
   PIDS+=($!)
 
   if [ "$ENCRYPT" = "1" ]; then

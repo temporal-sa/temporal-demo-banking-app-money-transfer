@@ -27,6 +27,35 @@ const DEFAULT_SETTINGS: Settings = {
 
 const TRANSFER_EVENTS = { update: 'transfer_update', done: 'transfer_complete' }
 
+// refusalMessage turns a refused transfer start into a sentence for the
+// customer: the server's {"detail": "..."}, and when to try again if it said.
+async function refusalMessage(res: Response): Promise<string> {
+  let detail = ''
+  try {
+    const body = (await res.json()) as { detail?: unknown }
+    if (typeof body.detail === 'string') detail = body.detail
+  } catch {
+    // Not JSON: fall back to a message for the status.
+  }
+  if (!detail) {
+    detail =
+      res.status === 422
+        ? "The transfer details aren't valid."
+        : res.status === 429 || res.status === 503
+          ? 'Too many transfers right now.'
+          : `The transfer couldn't start (${res.status}).`
+  }
+  if (!/[.!?]$/.test(detail)) detail += '.'
+  // A rate limit clears in seconds. A cap on open transfers sends the latest
+  // its oldest transfer could still be running, minutes away; its detail
+  // already says to wait for one to finish, so a countdown would mislead.
+  const retryAfter = Number(res.headers.get('Retry-After'))
+  if (retryAfter > 0 && retryAfter <= 60) {
+    detail += ` Try again in ${retryAfter} second${retryAfter === 1 ? '' : 's'}.`
+  }
+  return detail
+}
+
 function App() {
   const [tab, setTab] = useState<DemoTab>('customer')
   const [screen, setScreen] = useState<PhoneScreen>('accounts')
@@ -37,6 +66,7 @@ function App() {
   const [transferId, setTransferId] = useState<string | null>(null)
   const [workflowId, setWorkflowId] = useState<string | null>(null)
   const [isTransferring, setIsTransferring] = useState(false)
+  const [transferError, setTransferError] = useState<string | null>(null)
   const [settings, setSettings] = useState<Settings>(DEFAULT_SETTINGS)
   const [temporalUi, setTemporalUi] = useState<TemporalUiInfo | null>(null)
   const [temporalWorkflowUrl, setTemporalWorkflowUrl] = useState<string | null>(null)
@@ -72,6 +102,7 @@ function App() {
     setFromAccount('')
     setToAccount('')
     setAmount('')
+    setTransferError(null)
     setScreen('accounts')
     resetEvents()
   }, [resetEvents])
@@ -91,6 +122,7 @@ function App() {
 
   const handleConfirmTransfer = useCallback(async () => {
     setIsTransferring(true)
+    setTransferError(null)
     try {
       const res = await fetch('/api/transfers', {
         method: 'POST',
@@ -101,11 +133,19 @@ function App() {
           amount: parseFloat(amount),
         }),
       })
+      if (!res.ok) {
+        // The server refused the transfer: invalid input (422), too many at
+        // once (429) or too many open (429, or 503 for the whole demo).
+        setTransferError(await refusalMessage(res))
+        return
+      }
       const data = (await res.json()) as CreateTransferResponse
       setTransferId(data.transfer_id)
       setWorkflowId(data.workflow_id || null)
       setTemporalWorkflowUrl(data.temporal_ui_url || null)
       setScreen('tracking')
+    } catch {
+      setTransferError("Couldn't reach the server. Check your connection and try again.")
     } finally {
       setIsTransferring(false)
     }
@@ -125,7 +165,10 @@ function App() {
             onFromChange={setFromAccount}
             onToChange={setToAccount}
             onAmountChange={setAmount}
-            onNext={() => setScreen('review')}
+            onNext={() => {
+              setTransferError(null)
+              setScreen('review')
+            }}
             onBack={() => setScreen('accounts')}
           />
         )
@@ -139,6 +182,7 @@ function App() {
             onConfirm={handleConfirmTransfer}
             onBack={() => setScreen('transfer')}
             isLoading={isTransferring}
+            error={transferError}
           />
         )
       case 'tracking':

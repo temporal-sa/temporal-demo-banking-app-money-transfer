@@ -85,7 +85,21 @@ export function TransferBackstage({
         <span>The funds are back in the source account.</span>
       </div>
     )
-  } else if (finalStatus === 'failed') {
+  } else if (finalStatus === 'timed_out') {
+    banner = (
+      <div className="state-banner is-error">
+        <strong>Transfer timed out</strong>
+        <span>The Workflow execution timeout closed it before it finished.</span>
+      </div>
+    )
+  } else if (finalStatus === 'failed' && approval.status === 'failed') {
+    banner = (
+      <div className="state-banner is-error">
+        <strong>Transfer failed · not approved</strong>
+        <span>The Workflow fails with ApprovalTimeout when the approval window closes. The withdrawal isn't reversed.</span>
+      </div>
+    )
+  } else if (finalStatus) {
     banner = (
       <div className="state-banner is-error">
         <strong>Transfer failed</strong>

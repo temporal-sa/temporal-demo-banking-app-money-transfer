@@ -38,3 +38,7 @@ cloud.env
 
 # Runtime logs
 .logs/
+
+# Go server: the image build copies the frontend build in here
+server/web/spa/*
+!server/web/spa/.gitkeep

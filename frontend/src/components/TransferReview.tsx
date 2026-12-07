@@ -10,6 +10,8 @@ interface TransferReviewProps {
   onConfirm: () => void
   onBack: () => void
   isLoading: boolean
+  /** Why the server refused the last attempt, shown above the button. */
+  error?: string | null
 }
 
 export function TransferReview({
@@ -20,6 +22,7 @@ export function TransferReview({
   onConfirm,
   onBack,
   isLoading,
+  error,
 }: TransferReviewProps) {
   const from = accounts.find((a) => a.id === fromAccount)
   const to = accounts.find((a) => a.id === toAccount)
@@ -78,7 +81,15 @@ export function TransferReview({
         </div>
       </div>
 
-      <div className="p-4 border-t border-border">
+      <div className="p-4 border-t border-border grid gap-3">
+        {error && (
+          // Yellow, not red: a refusal to start is a reason to wait or fix
+          // the input, not a failed transfer.
+          <div className="state-banner" role="alert">
+            <strong>Transfer not sent</strong>
+            <span>{error}</span>
+          </div>
+        )}
         <button
           type="button"
           onClick={onConfirm}

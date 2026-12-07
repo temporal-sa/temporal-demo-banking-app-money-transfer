@@ -4,8 +4,13 @@ metadata:
   name: banking-app-config
   namespace: temporal-banking-app
 data:
-  BANKING_RELOAD: "0"
-  BANKING_BACKEND_URL: http://backend:8000
+  BANKING_BACKEND_URL: http://banking-app-internal:8001
+  # The ingress controller's addresses, so the rate limits see each client's IP.
+  BANKING_TRUSTED_PROXIES: ""
   TEMPORAL_ADDRESS: demo-banking-app.a2dd6.tmprl.cloud:7233
   TEMPORAL_NAMESPACE: demo-banking-app.a2dd6
   TEMPORAL_TASK_QUEUE: MoneyTransfer
+  # The Temporal UI the app links to, and the Namespace as it names it. Empty,
+  # the server uses Temporal Cloud's UI and TEMPORAL_NAMESPACE.
+  TEMPORAL_UI_URL: ""
+  TEMPORAL_UI_NAMESPACE: ""

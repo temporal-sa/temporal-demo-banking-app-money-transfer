@@ -1,3 +1,5 @@
+# The server serves the app and its API on one port, behind the banking-app
+# Service. Its internal port, 8001, is never routed.
 apiVersion: traefik.containo.us/v1alpha1
 kind: IngressRoute
 metadata:
@@ -8,16 +10,9 @@ spec:
     - websecure
   routes:
     - kind: Rule
-      match: Host(`banking-app.tmprl-demo.cloud`) && PathPrefix(`/api`)
-      services:
-        - name: backend
-          namespace: temporal-banking-app
-          passHostHeader: true
-          port: 8000
-    - kind: Rule
       match: Host(`banking-app.tmprl-demo.cloud`)
       services:
-        - name: banking-app-frontend
+        - name: banking-app
           namespace: temporal-banking-app
           passHostHeader: true
           port: 80
@@ -34,16 +29,9 @@ spec:
     - web
   routes:
     - kind: Rule
-      match: Host(`banking-app.tmprl-demo.cloud`) && PathPrefix(`/api`)
-      services:
-        - name: backend
-          namespace: temporal-banking-app
-          passHostHeader: true
-          port: 8000
-    - kind: Rule
       match: Host(`banking-app.tmprl-demo.cloud`)
       services:
-        - name: banking-app-frontend
+        - name: banking-app
           namespace: temporal-banking-app
           passHostHeader: true
           port: 80

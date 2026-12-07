@@ -16,9 +16,9 @@ The demo makes five problems visible:
 
 ## Before you start
 
-- Install Docker with Compose, and `make`. The Temporal dev server and every service run in containers. To run without Docker, `scripts/start.sh` runs everything as local processes instead; it needs the [Temporal CLI](https://docs.temporal.io/cli), [uv](https://docs.astral.sh/uv/) and [Node.js](https://nodejs.org/).
+- Install Docker with Compose, and `make`. The Temporal dev server and every service run in containers. To run without Docker, `scripts/start.sh` runs everything as local processes instead; it needs the [Temporal CLI](https://docs.temporal.io/cli), [Go](https://go.dev/dl/), [uv](https://docs.astral.sh/uv/) and [Node.js](https://nodejs.org/), and serves the app at http://localhost:5173.
 - Clone the repo. The first start builds the containers.
-- Locally, the demo uses ports 7233 and 8233 (Temporal), 8000 (API) and 5173 (app), plus 8081 with `ENCRYPT=1`.
+- Locally, the demo uses ports 7233 and 8233 (Temporal), 8000 (the app and its API), plus 8081 with `ENCRYPT=1`.
 - To run against Temporal Cloud instead of the local dev server:
   1. Copy `cloud.env.example` to `cloud.env` and set `TEMPORAL_ADDRESS`, `TEMPORAL_NAMESPACE`, and either `TEMPORAL_API_KEY` or `TEMPORAL_CERT_PATH` and `TEMPORAL_KEY_PATH`.
   2. Add the Search Attribute `Step` (Keyword) to the Namespace if you'll run **Advanced Visibility**. The local dev server registers it at start; a Cloud Namespace doesn't have it until you add it.
@@ -30,7 +30,18 @@ The catalog runs this demo at https://banking-app.tmprl-demo.cloud on a Temporal
 
 Each browser gets its own demo. Your scenario, transfers and **Bank operations** approvals are yours alone, and a new browser starts on **Happy Path**. Tabs and windows in one browser profile share a demo; a private window or another browser starts a new one. Other presenters can still see your transfers in the Temporal UI, because everyone shares the Namespace.
 
-To crash the Worker (beat 8), press **Create crashable environment** on the demo's catalog page, wait for **Running**, and press **Open environment**. It's your own copy of the app with its own Worker, on Task Queue `MoneyTransfer-<id>`. It deletes itself after an hour unless you press **Extend +1h**.
+Your demo lives in the server's memory. After 30 minutes without a request from your browser, or when the server restarts after a deploy, it's gone: the header still shows the last scenario, but the next transfer runs as **Happy Path**. Reload the page and pick the scenario again.
+
+The public demo has limits that a presenter can reach:
+
+- **Three transfers in progress per browser.** A fourth shows a yellow **Transfer not sent** banner on the review screen, "You already have 3 transfers in progress; wait for one to finish", and no Workflow starts. A transfer counts until its Workflow is over. A denied **Human-in-the-Loop** transfer counts until its 30-second approval window closes, though the phone shows it as over at once. A **Bug in Workflow** transfer counts until the fix lets it finish or its 5-minute execution timeout closes it; terminating it in the Temporal UI doesn't free its place sooner. Before an audience, don't leave three **Bug in Workflow** transfers behind; if you have, open a private window, which the demo treats as a new browser.
+- **Five transfers in quick succession, then one a second.** Faster than that, the banner reads "Too many transfers at once". Wait a second and press **Confirm transfer** again.
+- **An amount from $0.01 to $1,000,000.** Outside that, the banner gives the range.
+- **300 transfers in progress across everyone.** Past it, the banner reads "The demo is busy with other people's transfers; try again shortly".
+
+The banner keeps you on the review screen with your accounts and amount, so you can confirm again once the reason has passed.
+
+To crash the Worker (beat 8), press **Create crashable environment** on the demo's catalog page, wait for **Running**, and press **Open environment**. It's your own copy of the app with its own Worker and its own Temporal dev server, so **Temporal UI** there opens that environment's Temporal UI, not the shared Namespace. It deletes itself after an hour unless you press **Extend +1h**.
 
 You can't deploy a fix (beat 5) or turn on encryption (beat 7) on tmprl-demo.cloud; both need a local run.
 
@@ -45,7 +56,7 @@ make demo ENCRYPT=1   # local, with payload encryption and a codec server
 
 `make demo` returns once every service is up and prints the URLs. Stop everything with `make down`.
 
-Open http://localhost:5173. A healthy start shows the **Customer app** tab with a phone on **My Accounts** and a total balance of $180,000.00, **Scenario: Happy Path** and **Temporal UI** buttons in the top-right corner, a **Behind the scenes** panel that reads "Start a transfer to see what happens behind the scenes", and the **Workflow code** panel. The Temporal UI is at http://localhost:8233.
+Open http://localhost:8000. A healthy start shows the **Customer app** tab with a phone on **My Accounts** and a total balance of $180,000.00, **Scenario: Happy Path** and **Temporal UI** buttons in the top-right corner, a **Behind the scenes** panel that reads "Start a transfer to see what happens behind the scenes", and the **Workflow code** panel. The Temporal UI is at http://localhost:8233.
 
 **Temporal UI** in the top-right corner opens the Namespace in the Temporal UI. After you confirm a transfer, **Open execution** at the bottom of **Behind the scenes** opens that transfer's execution.
 
@@ -107,7 +118,7 @@ This scenario fails every transfer, whichever accounts you pick. The **Invalid T
 5. Say: "The Workflow has been waiting for a Signal from the bank's back office. It isn't holding a thread or polling a database. When the employee approves, Temporal delivers the Signal and the transfer carries on. It can wait like that for 30 seconds or 30 days."
 6. For proof, open the execution and find the `WorkflowExecutionSignaled` event for `approveTransfer`.
 
-Don't use this beat to show compensation. If no one approves in 30 seconds, the Workflow fails with `ApprovalTimeout` and the withdrawal isn't reversed. **Await approval** turns red, but the phone stays on "Processing transfer…". **Deny** turns the step red and removes the card from the list, but the Workflow still waits out the 30 seconds. Use beat 3 for compensation.
+Don't use this beat to show compensation. If no one approves in 30 seconds, the Workflow fails with `ApprovalTimeout` and the withdrawal isn't reversed. **Await approval** turns red and the phone shows **Transfer not approved**. **Deny** does the same at once and removes the card from the list, but the Workflow still waits out the 30 seconds and fails the same way; nothing is reversed either way. Use beat 3 for compensation.
 
 ### 5. A bug pauses the transfer until you deploy a fix (Bug in Workflow)
 
@@ -115,7 +126,7 @@ This beat needs a local run, because you edit the Workflow code and restart the 
 
 1. Pick **Bug in Workflow** and send a transfer.
 2. **Withdraw funds** completes, and then nothing else happens. The phone stays on "Processing transfer…".
-3. Open the execution in the Temporal UI. It's **Running**, and the history shows `WorkflowTaskFailed` with "Simulated bug - fix me!", repeating as Temporal retries the Workflow Task.
+3. Open the execution in the Temporal UI. It's **Running**, and the history shows `WorkflowTaskFailed` with "Simulated bug - fix me!", repeating as Temporal retries the Workflow Task. You have 5 minutes from **Confirm transfer** to deploy the fix: the app starts every Workflow with a 5-minute execution timeout, after which the transfer closes as **Timed Out** and the phone shows **Transfer timed out**.
 4. Say: "That's a bug in our Workflow code, not an outage. Temporal doesn't fail the transfer or lose the withdrawal. It holds the Workflow where it is and keeps retrying until there's code that works."
 5. In `workflows/python/src/banking_workflows/account_transfer_workflow_scenarios.py`, comment out line 107, `raise RuntimeError("Simulated bug - fix me!")`.
 6. Restart the Worker with the fix:
@@ -139,7 +150,7 @@ On another Worker, comment out that language's line in step 5, restart with `mak
 
 The settings say this scenario "demonstrates versioning/patching". The walkthrough above fixes the code in place. The fix only adds steps after the point where the Workflow stopped, so the transfer's history replays cleanly on the new code.
 
-On tmprl-demo.cloud you can show steps 1 to 4 but not the fix. Terminate the transfer afterwards; see [Reset and tear down](#reset-and-tear-down).
+On tmprl-demo.cloud you can show steps 1 to 4 but not the fix. The transfer closes as **Timed Out** 5 minutes after it started, or terminate it sooner; see [Reset and tear down](#reset-and-tear-down). Locally you can still show the fix, as long as you deploy it within those 5 minutes.
 
 ### 6. Find transfers by step (Advanced Visibility, optional)
 
@@ -152,7 +163,7 @@ The `Step` Search Attribute has to exist on the Namespace. If it doesn't, this t
 ### 7. Keep the payloads encrypted (optional, local)
 
 1. Start with `make demo ENCRYPT=1` and send any transfer. The codec server takes a few seconds longer than the rest to answer.
-2. In the Temporal UI, open the execution. The Activity inputs and results show encoding `binary/encrypted` instead of account numbers and amounts. The Workflow's own start input is still readable, because the API starts the Workflow without the codec; see [the encryption entry](#encrypt-payloads-before-they-leave-the-worker).
+2. In the Temporal UI, open the execution. The Activity inputs and results show encoding `binary/encrypted` instead of account numbers and amounts. The Workflow's own start input is still readable, because the server starts the Workflow without the codec; see [the encryption entry](#encrypt-payloads-before-they-leave-the-worker).
 3. On **Workflows**, select **Configure Codec Server** in the top-right corner and set the endpoint to `http://localhost:8081`. The payloads now show in clear text.
 4. Say: "The Worker encrypts everything before it leaves the process. Temporal stores and shows ciphertext. Your browser decrypts it through a codec server you run, so the plaintext never goes through Temporal."
 
@@ -172,13 +183,13 @@ On tmprl-demo.cloud, run this in a crashable environment; see [On tmprl-demo.clo
 
 **Crash workers** deletes the Worker the way a crash would, and Kubernetes starts a new one straight away. The pause is shorter than a scale-down, so the steps hardly stop.
 
-To show that the API doesn't need a Worker, use **Human-in-the-Loop**: take the Worker away once the phone shows **Awaiting approval**, press **Approve**, then bring the Worker back within 30 seconds. The Signal waits in Temporal, and the transfer finishes when the Worker returns.
+To show that the app doesn't need a Worker, use **Human-in-the-Loop**: take the Worker away once the phone shows **Awaiting approval**, press **Approve**, then bring the Worker back within 30 seconds. The Signal waits in Temporal, and the transfer finishes when the Worker returns.
 
 ## Show it in code
 
 Each link points at a fixed commit. Open a file locally with `code -g <path>:<line>`.
 
-The demo has two Workflow classes. `AccountTransferWorkflow` runs **Happy Path**. `AccountTransferWorkflowScenarios` is a dynamic Workflow that runs the other five scenarios and branches on the Workflow Type name the API started it with. Most entries below are in the second one.
+The demo has two Workflow classes. `AccountTransferWorkflow` runs **Happy Path**. `AccountTransferWorkflowScenarios` is a dynamic Workflow that runs the other five scenarios and branches on the Workflow Type name the server started it with. Most entries below are in the second one.
 
 ### Retry a flaky bank API without writing retry code
 
@@ -290,7 +301,7 @@ except Exception as ex:
 
 **When to use it:** during beat 4, or when someone asks how the Workflow waits for the back office.
 
-**Where it is:** [`workflows/python/src/banking_workflows/account_transfer_workflow_scenarios.py` lines 73–104](https://github.com/temporal-sa/temporal-demo-banking-app-money-transfer/blob/4f38b74a1f168848761bdded762bff51cf6bf0d2/workflows/python/src/banking_workflows/account_transfer_workflow_scenarios.py#L73-L104) (`code -g workflows/python/src/banking_workflows/account_transfer_workflow_scenarios.py:73`) and the Signal handler at [lines 145–153](https://github.com/temporal-sa/temporal-demo-banking-app-money-transfer/blob/4f38b74a1f168848761bdded762bff51cf6bf0d2/workflows/python/src/banking_workflows/account_transfer_workflow_scenarios.py#L145-L153). **Approve** sends the Signal from [`backend/src/banking_demo/api/routes.py` lines 232–250](https://github.com/temporal-sa/temporal-demo-banking-app-money-transfer/blob/f047b083a6df53fa7d243a08915a73e9ae3f7e25/backend/src/banking_demo/api/routes.py#L232-L250).
+**Where it is:** [`workflows/python/src/banking_workflows/account_transfer_workflow_scenarios.py` lines 73–104](https://github.com/temporal-sa/temporal-demo-banking-app-money-transfer/blob/4f38b74a1f168848761bdded762bff51cf6bf0d2/workflows/python/src/banking_workflows/account_transfer_workflow_scenarios.py#L73-L104) (`code -g workflows/python/src/banking_workflows/account_transfer_workflow_scenarios.py:73`) and the Signal handler at [lines 145–153](https://github.com/temporal-sa/temporal-demo-banking-app-money-transfer/blob/4f38b74a1f168848761bdded762bff51cf6bf0d2/workflows/python/src/banking_workflows/account_transfer_workflow_scenarios.py#L145-L153). **Approve** sends the Signal from the Go server, in [`server/internal/httpapi/approvals.go` lines 58–73](https://github.com/temporal-sa/temporal-demo-banking-app-money-transfer/blob/732e40ddc86f1643882d5a90b0da6404625cf9d2/server/internal/httpapi/approvals.go#L58-L73) (`code -g server/internal/httpapi/approvals.go:58`), through [`server/internal/temporal/client.go` lines 46–49](https://github.com/temporal-sa/temporal-demo-banking-app-money-transfer/blob/80b5da138e759d5cc4ebdebf7960ca5ac8202b75/server/internal/temporal/client.go#L46-L49).
 
 ```python
 if self.NEEDS_APPROVAL == self.workflow_type:
@@ -318,15 +329,18 @@ def approveTransferSignal(self) -> str:
     # ...
 ```
 
-```python
-client = await get_temporal_client()
-await client.get_workflow_handle(record.workflow_id).signal("approveTransfer")
+```go
+if err := s.Temporal.SignalWorkflow(r.Context(), t.WorkflowID, approveSignal); err != nil {
+```
+
+```go
+return c.c.SignalWorkflow(ctx, workflowID, "", signalName, nil)
 ```
 
 **What you need to understand:**
 
 - `wait_condition` blocks until `self.approved` is true or 30 seconds pass. Temporal keeps the wait and the timer durable, so a Worker restart during the wait doesn't lose either.
-- The `approveTransfer` Signal sets the flag. The API sends it by Workflow ID; it doesn't need anything from the Worker, so it works while the Worker is down (beat 8).
+- The `approveTransfer` Signal sets the flag. The server sends it by Workflow ID, with the Go SDK's client; it doesn't need anything from the Worker, so it works while the Worker is down (beat 8).
 - On timeout, `wait_condition` raises `asyncio.TimeoutError`, and the Workflow removes the pending card and fails with `ApprovalTimeout`. It doesn't reverse the withdrawal; that would need the undo step from the previous entry.
 - There's no deny Signal. **Deny** in the UI only removes the card. A real approval flow would send the decision in the Signal and act on a denial right away.
 - In production the deadline would be hours or days, not 30 seconds. The wait costs the same either way.
@@ -357,7 +371,7 @@ if self.BUG == self.workflow_type:
 
 **When to use it:** during beat 6, or when someone asks how operations would find stuck transfers.
 
-**Where it is:** [`workflows/python/src/banking_workflows/account_transfer_workflow_scenarios.py` line 29](https://github.com/temporal-sa/temporal-demo-banking-app-money-transfer/blob/4f38b74a1f168848761bdded762bff51cf6bf0d2/workflows/python/src/banking_workflows/account_transfer_workflow_scenarios.py#L29) and [lines 165–168](https://github.com/temporal-sa/temporal-demo-banking-app-money-transfer/blob/4f38b74a1f168848761bdded762bff51cf6bf0d2/workflows/python/src/banking_workflows/account_transfer_workflow_scenarios.py#L165-L168) (`code -g workflows/python/src/banking_workflows/account_transfer_workflow_scenarios.py:165`); the attribute is created by the `temporal` service's `--search-attribute Step=Keyword` flag in [`docker-compose.yml` line 40](https://github.com/temporal-sa/temporal-demo-banking-app-money-transfer/blob/cd9d8e7e7bb04435e6a4bef34410c0b368f34da0/docker-compose.yml#L40), or without Docker in [`scripts/start.sh` line 142](https://github.com/temporal-sa/temporal-demo-banking-app-money-transfer/blob/cd9d8e7e7bb04435e6a4bef34410c0b368f34da0/scripts/start.sh#L142)
+**Where it is:** [`workflows/python/src/banking_workflows/account_transfer_workflow_scenarios.py` line 29](https://github.com/temporal-sa/temporal-demo-banking-app-money-transfer/blob/4f38b74a1f168848761bdded762bff51cf6bf0d2/workflows/python/src/banking_workflows/account_transfer_workflow_scenarios.py#L29) and [lines 165–168](https://github.com/temporal-sa/temporal-demo-banking-app-money-transfer/blob/4f38b74a1f168848761bdded762bff51cf6bf0d2/workflows/python/src/banking_workflows/account_transfer_workflow_scenarios.py#L165-L168) (`code -g workflows/python/src/banking_workflows/account_transfer_workflow_scenarios.py:165`); the attribute is created by the `temporal` service's `--search-attribute Step=Keyword` flag in [`docker-compose.yml` line 40](https://github.com/temporal-sa/temporal-demo-banking-app-money-transfer/blob/80b5da138e759d5cc4ebdebf7960ca5ac8202b75/docker-compose.yml#L40), or without Docker in [`scripts/start.sh` line 143](https://github.com/temporal-sa/temporal-demo-banking-app-money-transfer/blob/f56789c080051664509ba6ca924e4b90b1fc4cc9/scripts/start.sh#L143)
 
 ```python
 WORKFLOW_STEP = SearchAttributeKey.for_keyword("Step")
@@ -417,7 +431,7 @@ async def encode(self, payloads: Iterable[Payload]) -> List[Payload]:
 
 - A payload codec runs on every payload the Worker sends to Temporal and every one it receives. This one encrypts with AES-GCM and marks the payload `binary/encrypted`.
 - The Workflow and Activity code don't change. Encryption is one option on the client's data converter.
-- The API process doesn't use the codec. It starts Workflows with the account numbers and amount as input, so those start inputs reach Temporal unencrypted. A production setup would give every client the same codec.
+- The server doesn't use the codec. It starts Workflows with the account numbers and amount as input, so those start inputs reach Temporal unencrypted. A production setup would give every client the same codec.
 - The codec server (`codec_server.py`) runs the same codec over HTTP so the Temporal UI can decode in the browser.
 - The key is hard-coded in the repo. Production keys come from a key management system, and the key ID in the metadata lets you rotate them.
 
@@ -454,29 +468,32 @@ async def encode(self, payloads: Iterable[Payload]) -> List[Payload]:
 When someone asks what they'd change for their own system, these are the parts to leave out:
 
 - **The bank is simulated.** [`workflows/python/src/banking_workflows/activities.py` lines 94–104](https://github.com/temporal-sa/temporal-demo-banking-app-money-transfer/blob/f047b083a6df53fa7d243a08915a73e9ae3f7e25/workflows/python/src/banking_workflows/activities.py#L94-L104): each Activity sleeps and fails while the attempt number is below 5, if the Workflow Type names that failure. Real Activities call the bank's APIs, and the failures come from the bank.
-- **The scenario is the Workflow Type name.** [`backend/src/banking_demo/models.py` lines 18–25](https://github.com/temporal-sa/temporal-demo-banking-app-money-transfer/blob/f047b083a6df53fa7d243a08915a73e9ae3f7e25/backend/src/banking_demo/models.py#L18-L25) maps each scenario to a name, and the dynamic Workflow branches on it. A real system has one transfer Workflow.
-- **The UI events.** [`workflows/python/src/banking_workflows/activities.py` lines 19–80](https://github.com/temporal-sa/temporal-demo-banking-app-money-transfer/blob/f047b083a6df53fa7d243a08915a73e9ae3f7e25/workflows/python/src/banking_workflows/activities.py#L19-L80): Activities post their progress to the API, by Workflow ID, so the screen can animate. The pending-approval list in **Bank operations** is kept the same way.
-- **The browser sessions.** [`backend/src/banking_demo/sessions.py`](https://github.com/temporal-sa/temporal-demo-banking-app-money-transfer/blob/f047b083a6df53fa7d243a08915a73e9ae3f7e25/backend/src/banking_demo/sessions.py): the API keeps each browser's scenario and transfers in memory, so presenters sharing a deployment don't collide. A real app has its own users and stores transfers in a database.
+- **The scenario is the Workflow Type name.** [`server/internal/httpapi/public.go` lines 65–74](https://github.com/temporal-sa/temporal-demo-banking-app-money-transfer/blob/732e40ddc86f1643882d5a90b0da6404625cf9d2/server/internal/httpapi/public.go#L65-L74) maps each scenario to a name, and the dynamic Workflow branches on it. A real system has one transfer Workflow.
+- **The UI events.** [`workflows/python/src/banking_workflows/activities.py` lines 19–80](https://github.com/temporal-sa/temporal-demo-banking-app-money-transfer/blob/f047b083a6df53fa7d243a08915a73e9ae3f7e25/workflows/python/src/banking_workflows/activities.py#L19-L80): Activities post their progress to the server's internal port, by Workflow ID, so the screen can animate. The pending-approval list in **Bank operations** is kept the same way.
+- **The browser sessions.** [`server/internal/session/store.go`](https://github.com/temporal-sa/temporal-demo-banking-app-money-transfer/blob/732e40ddc86f1643882d5a90b0da6404625cf9d2/server/internal/session/store.go): the server keeps each browser's scenario and transfers in memory, so presenters sharing a deployment don't collide, and forgets them after 30 idle minutes. A real app has its own users and stores transfers in a database.
+- **The limits.** The rate limits and the cap of three transfers in progress per browser protect a public demo's Temporal usage; the README's [Limits for public traffic](README.md#limits-for-public-traffic) lists them. A real bank sets its own.
 - **The progress sleeps.** `updateProgress` sleeps between steps so the audience can follow along. They're durable timers, and a real transfer wouldn't have them.
 - **The encryption key.** [`workflows/python/src/banking_workflows/codec.py` lines 16–18](https://github.com/temporal-sa/temporal-demo-banking-app-money-transfer/blob/4f38b74a1f168848761bdded762bff51cf6bf0d2/workflows/python/src/banking_workflows/codec.py#L16-L18).
 
 ## Reset and tear down
 
-- **Between transfers:** press **New transfer** on the phone. If a transfer never finishes on screen (beat 4 after a timeout, beat 5 before the fix), reload the page.
-- **Between scenarios:** picking a scenario in **Demo settings** clears your browser's transfers and pending approvals from the API's memory. Workflows that are still running keep running.
-- **Close what's still open:** a **Bug in Workflow** transfer stays **Running** until the fix is deployed or you terminate it. Locally, `make reset` terminates every running transfer and restarts the API, which forgets every browser's demo; reload the page and it starts on **Happy Path**. Otherwise terminate it from its page in the Temporal UI. On Temporal Cloud, do this before you leave; the Workflow Task keeps retrying until you do. A **Human-in-the-Loop** transfer ends on its own after 30 seconds.
+- **Between transfers:** press **New transfer** on the phone. A **Bug in Workflow** transfer you don't fix shows it once its 5-minute execution timeout passes; to move on sooner, reload the page.
+- **Between scenarios:** picking a scenario in **Demo settings** clears your browser's transfers and pending approvals from the server's memory. Workflows that are still running keep running, and still count toward your three transfers in progress.
+- **Close what's still open:** a **Bug in Workflow** transfer stays **Running** until the fix is deployed, you terminate it, or its 5-minute execution timeout closes it as **Timed Out**. Locally, `make reset` terminates every running transfer and restarts the server, which forgets every browser's demo and every transfer in progress; reload the page and it starts on **Happy Path**. Otherwise terminate it from its page in the Temporal UI. A **Human-in-the-Loop** transfer ends on its own after 30 seconds.
 - **To stop:** run `make down`. It removes the containers, including the dev server, which keeps its data in memory, so nothing carries over to the next start. With `scripts/start.sh`, press `Ctrl-C` in its terminal instead.
 
 ## When something goes wrong
 
 | What you see | Likely cause | Fix |
 |---|---|---|
-| The phone stays on "Processing transfer…" and **Behind the scenes** stays empty | The Worker isn't running, or it polls a different Task Queue from the one the API starts on | Check the Worker's logs. Both read `TEMPORAL_TASK_QUEUE` and default to `MoneyTransfer` |
+| The phone stays on "Processing transfer…" and **Behind the scenes** stays empty | The Worker isn't running, or it polls a different Task Queue from the one the server starts on | Check the Worker's logs. Both read `TEMPORAL_TASK_QUEUE` and default to `MoneyTransfer` |
 | An **Advanced Visibility** transfer stalls before **Validate Transfer** | The `Step` Search Attribute doesn't exist on the Namespace | Locally, `make down` and `make demo` again; the dev server registers it at start. On Cloud, add it to the Namespace |
-| After **Human-in-the-Loop**, the phone stays on "Processing transfer…" with no **New transfer** button, and **Await approval** is red | Nobody approved within 30 seconds, or someone pressed **Deny**; the Workflow failed with `ApprovalTimeout` | Expected in this code. Reload the page, and approve faster next time |
+| After **Human-in-the-Loop**, the phone shows **Transfer not approved** and **Await approval** is red | Nobody approved within 30 seconds, or someone pressed **Deny**; the Workflow fails with `ApprovalTimeout` | Expected in this code. Press **New transfer**, and approve faster next time |
+| The phone shows **Transfer timed out** | The Workflow's 5-minute execution timeout closed it: a **Bug in Workflow** transfer that wasn't fixed in time, or no Worker picked the transfer up | Press **New transfer**. If no step had started, check the Worker as in the first row |
 | **Approve** does nothing, or the card is already gone | The 30 seconds had passed, or someone pressed **Deny** | Send a new transfer |
 | The **Bug in Workflow** transfer doesn't resume after the fix | The Worker is still running the old code | With Docker, rebuild it: `make worker`. Otherwise restart the Worker process |
-| The header shows a scenario, but transfers run as **Happy Path** | The API restarted, after a deploy or `make reset`, and forgot your browser's demo | Reload the page, and pick the scenario again |
+| The header shows a scenario, but transfers run as **Happy Path** | The server forgot your browser's demo: 30 minutes passed without a request from it, or the server restarted after a deploy or `make reset` | Reload the page, and pick the scenario again |
+| **Confirm transfer** shows **Transfer not sent** | A limit for the public demo; the banner says which. Usually it's three transfers in progress: a denied **Human-in-the-Loop** transfer counts until its 30-second approval window closes, and a **Bug in Workflow** transfer for up to 5 minutes | Wait, or open a private window. Locally, `make reset` clears it. See [On tmprl-demo.cloud](#on-tmprl-democloud) |
 | Payloads stay `binary/encrypted` after setting the codec endpoint | The codec server isn't running, or the browser blocked it | Start with `make demo ENCRYPT=1`, which runs it on port 8081, give it a few seconds, and check the browser console |
 
 ## Keeping this runbook current

@@ -1,7 +1,9 @@
+# The public Service carries only the server's public port, 8000. The
+# IngressRoute routes to it and to nothing else.
 apiVersion: v1
 kind: Service
 metadata:
-  name: banking-app-frontend
+  name: banking-app
   namespace: temporal-banking-app
   labels:
     app: banking-app
@@ -9,16 +11,18 @@ spec:
   type: ClusterIP
   selector:
     app: banking-app
-    component: frontend
+    component: server
   ports:
     - name: http
       port: 80
-      targetPort: 5173
+      targetPort: http
 ---
+# The Worker callbacks (/api/internal/*) on port 8001, for the Worker in the
+# cluster. No IngressRoute may name this Service.
 apiVersion: v1
 kind: Service
 metadata:
-  name: backend
+  name: banking-app-internal
   namespace: temporal-banking-app
   labels:
     app: banking-app
@@ -26,8 +30,8 @@ spec:
   type: ClusterIP
   selector:
     app: banking-app
-    component: backend
+    component: server
   ports:
-    - name: http
-      port: 8000
-      targetPort: 8000
+    - name: internal
+      port: 8001
+      targetPort: internal
