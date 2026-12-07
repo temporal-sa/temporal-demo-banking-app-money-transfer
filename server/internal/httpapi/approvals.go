@@ -80,7 +80,7 @@ func (s *Server) deny(w http.ResponseWriter, r *http.Request, sess *session.Sess
 		return
 	}
 	s.Sessions.ClearApproval(t)
-	t.Events.Append(approvalEvent(t, "failed", "Transfer denied — will timeout and compensate"))
+	t.Events.Append(approvalEvent(t, "failed", "Transfer denied — the Workflow fails with ApprovalTimeout when the approval window closes"))
 	writeJSON(w, http.StatusOK, map[string]string{"status": "denied", "transfer_id": t.ID})
 }
 
