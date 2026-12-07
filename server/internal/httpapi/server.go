@@ -52,6 +52,9 @@ type Server struct {
 	SPA fs.FS
 	// Log defaults to slog.Default().
 	Log *slog.Logger
+
+	// open counts unfinished Workflows against Config.Limits' caps.
+	open openTransfers
 }
 
 func (s *Server) log() *slog.Logger {
@@ -73,7 +76,10 @@ func (s *Server) Public() http.Handler {
 	mux.HandleFunc("POST /api/settings", s.withSession(s.postSettings))
 	mux.HandleFunc("POST /api/reset", s.withSession(s.reset))
 
-	mux.HandleFunc("POST /api/transfers", s.withSession(s.createTransfer))
+	l := s.Config.Limits
+	transferRate := newIPLimiter(l.TransfersPerSecond, l.TransferBurst)
+	mux.Handle("POST /api/transfers", s.rateLimit(transferRate, "Too many transfers at once",
+		s.withSession(s.createTransfer)))
 	mux.HandleFunc("GET /api/transfers/{transfer_id}", s.withSession(s.getTransfer))
 	mux.HandleFunc("GET /api/transfers/{transfer_id}/events", s.withSession(s.transferEvents))
 
@@ -82,7 +88,17 @@ func (s *Server) Public() http.Handler {
 	// Anything else under /api/, /api/internal/ included, is a JSON 404 here.
 	mux.HandleFunc("/api/", notFound)
 	mux.Handle("/", spaHandler(s.SPA))
-	return mux
+
+	// No CORS headers anywhere: the SPA and the API share an origin. A POST
+	// another site makes through a visitor's browser without a preflight (a
+	// form, a no-cors fetch) is refused by what the browser says of its origin.
+	sameOrigin := http.NewCrossOriginProtection()
+	sameOrigin.SetDenyHandler(http.HandlerFunc(func(w http.ResponseWriter, _ *http.Request) {
+		writeDetail(w, http.StatusForbidden, "Cross-origin requests aren't allowed")
+	}))
+	requestRate := newIPLimiter(l.RequestsPerSecond, l.RequestBurst)
+	return s.rateLimit(requestRate, "Too many requests",
+		sameOrigin.Handler(s.limitBody(mux)))
 }
 
 // Internal is the handler for the internal port: the Worker's callbacks, and

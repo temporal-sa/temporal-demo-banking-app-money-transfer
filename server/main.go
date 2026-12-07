@@ -40,6 +40,13 @@ func run(log *slog.Logger) error {
 	defer tc.Close()
 	log.Info("connected to Temporal", "address", cfg.Temporal.HostPort, "namespace", cfg.Temporal.Namespace,
 		"task_queue", cfg.TaskQueue, "workflow_execution_timeout", cfg.WorkflowExecutionTimeout)
+	l := cfg.Limits
+	log.Info("public port limits",
+		"requests_per_second", l.RequestsPerSecond, "request_burst", l.RequestBurst,
+		"transfers_per_second", l.TransfersPerSecond, "transfer_burst", l.TransferBurst,
+		"max_body_bytes", l.MaxBodyBytes, "amount_min", l.MinAmount, "amount_max", l.MaxAmount,
+		"max_open_transfers_per_session", l.MaxOpenTransfersPerSession, "max_open_transfers", l.MaxOpenTransfers,
+		"trusted_proxies", l.TrustedProxies)
 
 	srv := &httpapi.Server{
 		Config:   cfg,

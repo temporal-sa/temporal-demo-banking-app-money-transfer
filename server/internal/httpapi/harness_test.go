@@ -134,6 +134,10 @@ func do(t *testing.T, client *http.Client, method, url string, body any, header 
 	if err != nil {
 		t.Fatalf("%s %s: %v", method, url, err)
 	}
+	return readResponse(res)
+}
+
+func readResponse(res *http.Response) response {
 	defer res.Body.Close()
 	data, _ := io.ReadAll(res.Body)
 	return response{status: res.StatusCode, header: res.Header, body: data}

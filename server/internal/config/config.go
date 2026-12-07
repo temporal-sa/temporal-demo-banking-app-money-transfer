@@ -3,8 +3,12 @@
 package config
 
 import (
+	"errors"
 	"fmt"
+	"math"
+	"net/netip"
 	"net/url"
+	"strconv"
 	"strings"
 	"time"
 
@@ -50,6 +54,50 @@ type Config struct {
 	// TEMPORAL_TLS*, ...). The CLI's config file is never read: a developer's
 	// default profile may point at a real Cloud namespace.
 	Temporal client.Options
+
+	// Limits protect a public deployment from abuse and runaway Temporal
+	// usage.
+	Limits Limits
+}
+
+// Limits are the public port's protections. Every one is an environment
+// setting; the defaults suit a public demo, and a presenter clicking quickly
+// through transfers stays well inside them.
+type Limits struct {
+	// RequestsPerSecond and RequestBurst limit every request on the public
+	// port, per client IP (BANKING_RATE_LIMIT_RPS, default 20;
+	// BANKING_RATE_LIMIT_BURST, default 40).
+	RequestsPerSecond float64
+	RequestBurst      int
+	// TransfersPerSecond and TransferBurst limit transfer starts, per client
+	// IP (BANKING_TRANSFER_RATE_LIMIT_RPS, default 1;
+	// BANKING_TRANSFER_RATE_LIMIT_BURST, default 5).
+	TransfersPerSecond float64
+	TransferBurst      int
+
+	// MaxBodyBytes caps a request body on the public port
+	// (BANKING_MAX_BODY_BYTES, default 4096).
+	MaxBodyBytes int64
+
+	// MinAmount and MaxAmount bound a transfer's amount, inclusive
+	// (BANKING_MIN_TRANSFER_AMOUNT, default 0.01;
+	// BANKING_MAX_TRANSFER_AMOUNT, default 1000000).
+	MinAmount float64
+	MaxAmount float64
+
+	// MaxOpenTransfersPerSession and MaxOpenTransfers cap the transfers whose
+	// Workflows haven't finished, per browser session and across the server
+	// (BANKING_MAX_OPEN_TRANSFERS_PER_SESSION, default 3;
+	// BANKING_MAX_OPEN_TRANSFERS, default 300).
+	MaxOpenTransfersPerSession int
+	MaxOpenTransfers           int
+
+	// TrustedProxies are the TCP peers whose X-Forwarded-For is believed
+	// (BANKING_TRUSTED_PROXIES, comma-separated IPs or CIDRs, default none).
+	// Behind a trusted peer the client IP is the rightmost X-Forwarded-For
+	// entry, the address that connected to the proxy; otherwise it is the TCP
+	// peer itself.
+	TrustedProxies []netip.Prefix
 }
 
 // Load reads the configuration through getenv (os.Getenv in production).
@@ -86,6 +134,9 @@ func Load(getenv func(string) string) (Config, error) {
 	if cfg.StreamIdleTimeout, err = duration("BANKING_STREAM_IDLE_TIMEOUT", 5*time.Minute); err != nil {
 		return Config{}, err
 	}
+	if cfg.Limits, err = loadLimits(env); err != nil {
+		return Config{}, err
+	}
 
 	cfg.Temporal, err = envconfig.LoadClientOptions(envconfig.LoadClientOptionsRequest{
 		DisableFile: true,
@@ -104,6 +155,63 @@ func Load(getenv func(string) string) (Config, error) {
 	cfg.TemporalUIURL = strings.TrimRight(env("TEMPORAL_UI_URL", defaultUIURL(cfg.Temporal.HostPort)), "/")
 	cfg.TemporalUINamespace = env("TEMPORAL_UI_NAMESPACE", cfg.Temporal.Namespace)
 	return cfg, nil
+}
+
+func loadLimits(env func(name, fallback string) string) (Limits, error) {
+	var errs []error
+	number := func(name string, fallback float64) float64 {
+		v := env(name, "")
+		if v == "" {
+			return fallback
+		}
+		f, err := strconv.ParseFloat(v, 64)
+		if err != nil || math.IsNaN(f) || math.IsInf(f, 0) || f <= 0 {
+			errs = append(errs, fmt.Errorf("%s=%q isn't a positive number", name, v))
+		}
+		return f
+	}
+	count := func(name string, fallback int) int {
+		v := env(name, "")
+		if v == "" {
+			return fallback
+		}
+		n, err := strconv.Atoi(v)
+		if err != nil || n <= 0 {
+			errs = append(errs, fmt.Errorf("%s=%q isn't a positive whole number", name, v))
+		}
+		return n
+	}
+
+	l := Limits{
+		RequestsPerSecond:          number("BANKING_RATE_LIMIT_RPS", 20),
+		RequestBurst:               count("BANKING_RATE_LIMIT_BURST", 40),
+		TransfersPerSecond:         number("BANKING_TRANSFER_RATE_LIMIT_RPS", 1),
+		TransferBurst:              count("BANKING_TRANSFER_RATE_LIMIT_BURST", 5),
+		MaxBodyBytes:               int64(count("BANKING_MAX_BODY_BYTES", 4096)),
+		MinAmount:                  number("BANKING_MIN_TRANSFER_AMOUNT", 0.01),
+		MaxAmount:                  number("BANKING_MAX_TRANSFER_AMOUNT", 1_000_000),
+		MaxOpenTransfersPerSession: count("BANKING_MAX_OPEN_TRANSFERS_PER_SESSION", 3),
+		MaxOpenTransfers:           count("BANKING_MAX_OPEN_TRANSFERS", 300),
+	}
+	if len(errs) == 0 && l.MinAmount > l.MaxAmount {
+		errs = append(errs, fmt.Errorf("BANKING_MIN_TRANSFER_AMOUNT (%v) is above BANKING_MAX_TRANSFER_AMOUNT (%v)", l.MinAmount, l.MaxAmount))
+	}
+	for _, v := range strings.Split(env("BANKING_TRUSTED_PROXIES", ""), ",") {
+		if v = strings.TrimSpace(v); v == "" {
+			continue
+		}
+		p, err := netip.ParsePrefix(v)
+		if err != nil {
+			addr, aerr := netip.ParseAddr(v)
+			if aerr != nil {
+				errs = append(errs, fmt.Errorf("BANKING_TRUSTED_PROXIES: %q isn't an IP address or CIDR", v))
+				continue
+			}
+			p = netip.PrefixFrom(addr, addr.BitLen())
+		}
+		l.TrustedProxies = append(l.TrustedProxies, p.Masked())
+	}
+	return l, errors.Join(errs...)
 }
 
 func defaultUIURL(hostPort string) string {

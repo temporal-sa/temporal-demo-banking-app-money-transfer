@@ -1,8 +1,9 @@
 package httpapi
 
 import (
-	"encoding/json"
+	"fmt"
 	"net/http"
+	"strconv"
 	"time"
 
 	"github.com/google/uuid"
@@ -82,8 +83,7 @@ func (s *Server) getSettings(w http.ResponseWriter, _ *http.Request, sess *sessi
 // default, as before; changing settings forgets the browser's transfers.
 func (s *Server) postSettings(w http.ResponseWriter, r *http.Request, sess *session.Session) {
 	settings := session.DefaultSettings
-	if err := json.NewDecoder(r.Body).Decode(&settings); err != nil {
-		writeDetail(w, http.StatusUnprocessableEntity, "The body must be a JSON object with scenario and presentation_mode")
+	if !decodeBody(w, r, &settings, "The body must be a JSON object with scenario and presentation_mode") {
 		return
 	}
 	if _, ok := WorkflowTypes[settings.Scenario]; !ok {
@@ -109,10 +109,46 @@ type transferRequest struct {
 	Amount      *float64 `json:"amount"`
 }
 
+// knownAccount reports whether id is one of the accounts /api/accounts lists.
+func knownAccount(id string) bool {
+	for _, a := range Accounts {
+		if a.ID == id {
+			return true
+		}
+	}
+	return false
+}
+
+// validate checks a transfer before anything reaches Temporal: its input is
+// published in the Temporal UI, so only the demo's own accounts and sensible
+// amounts get there. It returns the reason the transfer is refused, or "".
+func (s *Server) validate(req transferRequest) string {
+	l := s.Config.Limits
+	switch {
+	case req.FromAccount == nil || req.ToAccount == nil || req.Amount == nil:
+		return "The body must be a JSON object with from_account, to_account and amount"
+	case !knownAccount(*req.FromAccount) || !knownAccount(*req.ToAccount):
+		return "Both accounts must be demo accounts from /api/accounts"
+	case *req.FromAccount == *req.ToAccount:
+		return "The from and to accounts must differ"
+	case !(*req.Amount >= l.MinAmount && *req.Amount <= l.MaxAmount):
+		// The negated form also refuses NaN, should one ever get through.
+		return fmt.Sprintf("The amount must be between %s and %s", formatAmount(l.MinAmount), formatAmount(l.MaxAmount))
+	}
+	return ""
+}
+
+func formatAmount(v float64) string {
+	return strconv.FormatFloat(v, 'f', -1, 64)
+}
+
 func (s *Server) createTransfer(w http.ResponseWriter, r *http.Request, sess *session.Session) {
 	var req transferRequest
-	if err := json.NewDecoder(r.Body).Decode(&req); err != nil || req.FromAccount == nil || req.ToAccount == nil || req.Amount == nil {
-		writeDetail(w, http.StatusUnprocessableEntity, "The body must be a JSON object with from_account, to_account and amount")
+	if !decodeBody(w, r, &req, "The body must be a JSON object with from_account, to_account and amount") {
+		return
+	}
+	if reason := s.validate(req); reason != "" {
+		writeDetail(w, http.StatusUnprocessableEntity, reason)
 		return
 	}
 
@@ -133,6 +169,16 @@ func (s *Server) createTransfer(w http.ResponseWriter, r *http.Request, sess *se
 		Events:       eventlog.New(),
 	}
 
+	// Take a place among the open transfers before starting, so concurrent
+	// starts can't overshoot the caps. The execution timeout closes the
+	// Workflow by its deadline even if no update ever says it finished.
+	l := s.Config.Limits
+	if refused := s.open.reserve(l.MaxOpenTransfersPerSession, l.MaxOpenTransfers, sess.ID, workflowID,
+		t.CreatedAt, t.CreatedAt.Add(s.Config.WorkflowExecutionTimeout)); refused != nil {
+		tooMany(w, refused.status, refused.wait, refused.detail)
+		return
+	}
+
 	// Record the transfer before starting its Workflow, so the first Activity's
 	// update can't arrive before the transfer exists, and take the record back
 	// out if the start fails.
@@ -146,6 +192,7 @@ func (s *Server) createTransfer(w http.ResponseWriter, r *http.Request, sess *se
 	})
 	if err != nil {
 		s.Sessions.RemoveTransfer(sess, transferID)
+		s.open.release(workflowID)
 		s.log().Error("starting a transfer Workflow", "workflow_id", workflowID, "error", err)
 		writeDetail(w, http.StatusInternalServerError, "Couldn't start the transfer's Workflow")
 		return

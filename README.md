@@ -193,6 +193,24 @@ Each browser gets its own demo, so presenters sharing a deployment don't see or 
 
 The demo supports the tmprl-demo.cloud catalog's crashable workspaces. A crashable workspace sets `TEMPORAL_TASK_QUEUE` to `MoneyTransfer-<workspace id>` on the API and the Worker, and the Workflow ID carries the queue, so workspaces sharing a Namespace don't collide. The catalog can then delete the Worker, or scale it to zero, while the app and API stay up. Every Activity has a 5-second start-to-close timeout and unlimited retries, so a transfer waits out a missing Worker and carries on when one returns.
 
+## Limits for public traffic
+
+The public port protects a public deployment, and its Temporal usage, from abuse. Every limit is an environment setting on the server; the defaults leave a presenter clicking quickly through transfers well inside them.
+
+| Setting | Default | What it limits |
+|---|---|---|
+| `BANKING_RATE_LIMIT_RPS`, `BANKING_RATE_LIMIT_BURST` | 20, 40 | Requests per second per client IP, any path. Over it: 429 with `Retry-After`. |
+| `BANKING_TRANSFER_RATE_LIMIT_RPS`, `BANKING_TRANSFER_RATE_LIMIT_BURST` | 1, 5 | Transfer starts per second per client IP. Over it: 429 with `Retry-After`. |
+| `BANKING_MAX_BODY_BYTES` | 4096 | Request body size. Over it: 413. |
+| `BANKING_MIN_TRANSFER_AMOUNT`, `BANKING_MAX_TRANSFER_AMOUNT` | 0.01, 1000000 | A transfer's amount. Outside it, an unknown account or the same account twice: 422, and no Workflow starts. |
+| `BANKING_MAX_OPEN_TRANSFERS_PER_SESSION` | 3 | Unfinished transfers per browser. Over it: 429 until one finishes. |
+| `BANKING_MAX_OPEN_TRANSFERS` | 300 | Unfinished transfers on the server. Over it: 503 until one finishes. |
+| `BANKING_TRUSTED_PROXIES` | none | Comma-separated IPs or CIDRs whose `X-Forwarded-For` is believed. |
+
+A transfer stays open until an update ends it or its Workflow's execution timeout passes; a reset doesn't free its place, since its Workflow keeps running. The app sends no CORS headers, and refuses a cross-origin POST (403).
+
+The client IP is the TCP peer unless that peer is a trusted proxy; then it is the rightmost `X-Forwarded-For` entry, the address that connected to the proxy. On tmprl-demo.cloud, TLS ends at the NLB, Traefik gets the client's address by proxy protocol and overwrites any `X-Forwarded-For` an internet client sends, so set `BANKING_TRUSTED_PROXIES` to the cluster's pod or VPC range there. Leave it unset locally: a host `curl` arrives from the Docker bridge, and trusting that would let it choose its own IP.
+
 ## Project Structure
 
 ```
