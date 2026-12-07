@@ -43,8 +43,8 @@ demo: ## Build the images and start the whole stack in the background
 	@echo ""
 	@echo "  Stop it with: make down"
 
-dev: ## Start the stack plus a Vite dev server on :5173 that reloads on save
-	$(COMPOSE) --file docker-compose.yml --file docker-compose.dev.yml up --build
+dev: ## Start the stack plus a Vite dev server on :5173; the server and the app reload on save
+	$(COMPOSE) --file docker-compose.yml --file docker-compose.dev.yml up --build --watch
 
 worker: ## Rebuild and restart the Worker alone, as after the fix in beat 5
 	$(COMPOSE) up --build --detach --wait worker-$(WORKER)
