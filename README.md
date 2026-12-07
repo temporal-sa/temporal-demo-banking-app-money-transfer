@@ -17,7 +17,7 @@ make demo WORKER=go                        # Run the Worker in another SDK
 make down                                  # Stop it
 ```
 
-Open http://localhost:5173 once it's running. Temporal UI at http://localhost:8233. `make help` lists the other targets: `dev` for an edit loop with reload, `worker` to rebuild the Worker alone, `reset` to terminate running transfers and clear the API's state, `test`, and `logs`.
+Open http://localhost:8000 once it's running. Temporal UI at http://localhost:8233. `make help` lists the other targets: `dev` for an edit loop with a Vite dev server on :5173 that reloads on save, `worker` to rebuild the Worker alone, `reset` to terminate running transfers and clear the API's state, `test`, and `logs`.
 
 `./scripts/start.sh` (with `--encrypt` and `--cloud-env <path>`) still works for running without Docker. It needs the [Temporal CLI](https://docs.temporal.io/cli), [uv](https://docs.astral.sh/uv/) and [Node.js](https://nodejs.org/) on the host.
 
@@ -148,18 +148,18 @@ When creating the Temporal Worker Deployment Version, use the same deployment na
 
 ```
 Browser (React + Vite + Tailwind)
-    | REST + SSE
-FastAPI Backend (Python)
-    |-- Mock Bank Services (validate, withdraw, deposit)
-    |-- Browser sessions (scenario, transfers, approvals per browser)
-    |-- Internal API (Worker events and approvals, by Workflow ID)
+    | REST + SSE, port 8000
+Go server (server/)
+    |-- The built SPA, embedded in the binary
+    |-- Browser sessions (scenario, transfers, events per browser)
+    |-- Internal API on port 8001 (Worker events and approvals, by Workflow ID)
     +-- Temporal client (starts workflows, sends signals)
            |
 Temporal Dev Server (container, local profile)
            |
 Worker in any SDK [encrypts/decrypts payloads when ENCRYPT=1]
     |-- The account transfer Workflow (six Workflow Types, one per scenario)
-    +-- Activities -> Backend internal API
+    +-- Activities -> the server's internal API on 8001
 
 Codec Server (optional, ENCRYPT=1 only)
     |-- POST /encode — encrypts payloads
@@ -186,10 +186,10 @@ The other Workers use one Workflow for all six scenarios, branching the same way
 
 Each browser gets its own demo, so presenters sharing a deployment don't see or reset each other's work:
 
-- The API sets an HttpOnly `banking_session` cookie holding a random ID it minted. It keeps that browser's scenario, transfers, events and pending approvals in memory. A cookie the API didn't mint, or doesn't remember, gets a new session.
+- The server sets an HttpOnly `banking_session` cookie holding a random ID it minted. It keeps that browser's scenario, transfers, events and pending approvals in memory. A cookie the API didn't mint, or doesn't remember, gets a new session.
 - A new session starts on **Happy Path**. Sessions idle for two hours are dropped, and an API restart drops them all.
-- Workflow IDs are `transfer-<task queue>-<session tag>-<transfer id>`. The session tag is a hash of the session ID, so the ID itself never reaches Temporal.
-- Activities report progress and approvals to `/api/internal/*` by Workflow ID, and the API routes each report to the session that started the transfer. nginx doesn't expose `/api/internal`.
+- Workflow IDs are `transfer-<task queue>-<session tag>-<transfer id>`. The transfer ID is a UUID. The session tag is a hash of the session ID, so the ID itself never reaches Temporal. Each Workflow has a 5-minute execution timeout (`BANKING_WORKFLOW_EXECUTION_TIMEOUT`), so a stuck transfer doesn't stay Running.
+- Activities report progress and approvals to `/api/internal/*` by Workflow ID, and the server routes each report to the session that started the transfer. Those routes are served only on the internal port, 8001, which Compose doesn't publish; the public port, 8000, has no `/api/internal` routes. Every listener on a transfer's event stream gets every event, and a reconnect replays them.
 
 The demo supports the tmprl-demo.cloud catalog's crashable workspaces. A crashable workspace sets `TEMPORAL_TASK_QUEUE` to `MoneyTransfer-<workspace id>` on the API and the Worker, and the Workflow ID carries the queue, so workspaces sharing a Namespace don't collide. The catalog can then delete the Worker, or scale it to zero, while the app and API stay up. Every Activity has a 5-second start-to-close timeout and unlimited retries, so a transfer waits out a missing Worker and carries on when one returns.
 
@@ -198,7 +198,8 @@ The demo supports the tmprl-demo.cloud catalog's crashable workspaces. A crashab
 ```
 ├── frontend/              # React 19 + Vite + TypeScript + Tailwind 4
 │   └── src/components/    # PhoneFrame, TransferTracker, BankOperations, etc.
-├── backend/               # FastAPI + mock bank services (Python)
+├── server/                # Go server: the SPA, the browser API and the Workers' callbacks
+├── backend/               # The previous FastAPI backend (Python), no longer run by Compose
 ├── workflows/
 │   ├── python/            # Python worker — two workflow classes + activities
 │   │   └── src/banking_workflows/
@@ -211,8 +212,8 @@ The demo supports the tmprl-demo.cloud catalog's crashable workspaces. A crashab
 │   ├── ruby/              # Ruby worker
 │   ├── php/               # PHP worker, run by RoadRunner
 │   └── rust/              # Rust worker
-├── docker/                # Dockerfiles (with test stages) + nginx config
-├── docker-compose.yml     # Dev server (local profile), backend, worker, frontend, codec-server (encrypt profile)
+├── docker/                # Dockerfiles (with test stages)
+├── docker-compose.yml     # Dev server (local profile), backend (the Go server), worker, codec-server (encrypt profile)
 ├── docker-compose.dev.yml # Source mounts for make dev
 ├── Makefile               # make help lists the targets
 └── scripts/start.sh       # Launcher for running without Docker
@@ -221,8 +222,8 @@ The demo supports the tmprl-demo.cloud catalog's crashable workspaces. A crashab
 ## Development
 
 ```bash
-make dev     # The stack with source mounts: the API and frontend reload on save
-make test    # Ruff and pytest on the Python packages; type-check, ESLint and build the frontend
+make dev     # The stack plus a Vite dev server on :5173 that reloads on save
+make test    # go vet and go test -race on the server; Ruff and pytest on the Python packages; type-check, ESLint and build the frontend
 ```
 
 `make test` doesn't cover the other Workers. `make worker WORKER=<language>` compiles one in its image. The excerpts in `frontend/src/data/workflowCode.ts` are copied by hand, so update them when a Workflow changes.

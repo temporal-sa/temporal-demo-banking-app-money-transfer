@@ -151,8 +151,12 @@ build_banner() {
   echo "  Banking Transfer Demo is running!"
   echo ""
   echo "  Worker:     $WORKER"
-  echo "  App:        http://localhost:5173"
-  echo "  API:        http://localhost:8000"
+  # In Docker the Go server serves the app; locally Vite does, in front of the Python API.
+  if [ "$MODE" = "docker" ]; then
+    echo "  App:        http://localhost:8000"
+  else
+    echo "  App:        http://localhost:5173"
+  fi
   if [ -n "$CLOUD_ENV" ]; then
     echo "  Temporal:   $TEMPORAL_ADDRESS"
     echo "  Namespace:  $TEMPORAL_NAMESPACE"
