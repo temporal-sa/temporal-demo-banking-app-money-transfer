@@ -32,7 +32,13 @@ function heroFor(finalStatus: string | null, events: TransferEvent[]): Hero {
   if (finalStatus === 'reversed') {
     return { status: 'failed', icon: 'undo', title: 'Transfer reversed', subtitle: 'Funds have been returned to your account. No charges made.' }
   }
-  if (finalStatus === 'failed') {
+  if (finalStatus === 'timed_out') {
+    return { status: 'failed', icon: 'clock', title: 'Transfer timed out', subtitle: "It didn't finish in time. Please try again." }
+  }
+  if (finalStatus === 'failed' && stepState('approval_wait', events).status === 'failed') {
+    return { status: 'failed', icon: 'user', title: 'Transfer not approved', subtitle: "A bank employee didn't approve this transfer in time." }
+  }
+  if (finalStatus !== null) {
     return { status: 'failed', icon: 'alert', title: 'Transfer failed', subtitle: "We couldn't complete this transfer. Please try again." }
   }
   if (stepState('approval_wait', events).status === 'waiting') {
