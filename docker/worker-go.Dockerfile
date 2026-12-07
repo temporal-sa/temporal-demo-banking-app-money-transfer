@@ -7,7 +7,11 @@ COPY workflows/go/ .
 RUN CGO_ENABLED=0 go build -o /worker .
 
 FROM alpine:3.22
-RUN apk add --no-cache ca-certificates
+# ca-certificates verifies Temporal Cloud's TLS certificate.
+RUN apk add --no-cache ca-certificates \
+    && adduser -D -H -u 10001 worker
 COPY --from=build /worker /worker
 
+# A numeric UID lets Kubernetes' runAsNonRoot check it without a lookup.
+USER 10001
 CMD ["/worker"]
