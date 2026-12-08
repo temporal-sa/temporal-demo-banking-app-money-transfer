@@ -99,7 +99,7 @@ export function TransferBackstage({
         <span>The Workflow fails with ApprovalTimeout when the approval window closes. The withdrawal isn't reversed.</span>
       </div>
     )
-  } else if (finalStatus) {
+  } else if (finalStatus === 'failed') {
     banner = (
       <div className="state-banner is-error">
         <strong>Transfer failed</strong>
