@@ -4,7 +4,6 @@ import banking.Transfers.BankConfirmation;
 import banking.Transfers.BankRequest;
 import banking.Transfers.TransferInput;
 import banking.Transfers.TransferResult;
-import banking.Transfers.TransferStatus;
 import io.temporal.activity.ActivityOptions;
 import io.temporal.common.SearchAttributeKey;
 import io.temporal.failure.ActivityFailure;
@@ -26,8 +25,6 @@ public class AccountTransferWorkflowImpl implements AccountTransferWorkflow {
     private final TransferActivities activities =
             Workflow.newActivityStub(TransferActivities.class, ACTIVITY_OPTIONS);
 
-    private String step = "";
-    private String state = "running";
     private Boolean approved = null; // null until a bank employee decides
 
     @Override
@@ -41,7 +38,6 @@ public class AccountTransferWorkflowImpl implements AccountTransferWorkflow {
         // Large transfers wait for a bank employee's approval, before any money moves
         if (input.amount() > APPROVAL_LIMIT) {
             setStep("Approval");
-            state = "waiting";
             activities.registerApproval(input);
             if (!Workflow.await(Duration.ofSeconds(APPROVAL_SECONDS), () -> approved != null)) {
                 activities.removeApproval();
@@ -51,7 +47,6 @@ public class AccountTransferWorkflowImpl implements AccountTransferWorkflow {
             if (!approved) {
                 throw ApplicationFailure.newNonRetryableFailure("Transfer denied by a bank employee", "ApprovalDenied");
             }
-            state = "running";
         }
 
         // Withdraw
@@ -74,7 +69,6 @@ public class AccountTransferWorkflowImpl implements AccountTransferWorkflow {
                 withdrawal.confirmationId(), deposit.confirmationId());
         setStep("Send notification");
         activities.sendNotification(result);
-        state = "finished";
 
         return result;
     }
@@ -90,14 +84,8 @@ public class AccountTransferWorkflowImpl implements AccountTransferWorkflow {
         approved = false;
     }
 
-    @Override
-    public TransferStatus transferStatus() {
-        return new TransferStatus(step, state, APPROVAL_SECONDS);
-    }
-
     /** Records the step in the Step Search Attribute, so it can be filtered on in the Temporal UI. */
     private void setStep(String step) {
-        this.step = step;
         Workflow.upsertTypedSearchAttributes(STEP.valueSet(step));
     }
 }

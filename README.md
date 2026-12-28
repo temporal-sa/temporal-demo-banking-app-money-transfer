@@ -22,7 +22,7 @@ Open http://localhost:8000 once it's running. Temporal UI at http://localhost:82
 
 `./scripts/start.sh` (with `--encrypt` and `--cloud-env <path>`) still works for running without Docker. It needs the [Temporal CLI](https://docs.temporal.io/cli), [Go](https://go.dev/dl/), [uv](https://docs.astral.sh/uv/) and [Node.js](https://nodejs.org/) on the host.
 
-To present the demo, follow [RUNBOOK.md](RUNBOOK.md): the walkthrough beat by beat, and where in the code each part happens.
+To present the demo, follow [RUNBOOK.md](RUNBOOK.md): the walkthrough section by section, and where in the code each part happens.
 
 ## The Demo
 
@@ -39,9 +39,9 @@ Click the **Scenario:** button in the top-right corner to switch scenarios:
 | **Happy Path** | Validate, Withdraw, Deposit, Notify — all succeed | Basic workflow orchestration |
 | **Advanced Visibility** | Same as happy path + search attribute updates at each step | Search attributes, observability |
 | **Human-in-the-Loop** | Pauses for bank employee approval (30s timeout) | Signals, wait_condition, timeout |
-| **API Downtime** | Deposit fails ~5 times, retries with backoff, then recovers | Retry policies, exponential backoff |
-| **Bug in Workflow** | Intentional error after withdraw — compensation runs | Saga compensation, versioning concept |
-| **Invalid Account** | Validation fails immediately, non-retryable | Non-retryable errors |
+| **API Downtime** | Withdraw fails 4 times, retries with backoff, then succeeds | Retry policies, exponential backoff |
+| **Bug in Workflow** | A bug after the withdrawal pauses the transfer until you deploy a fix | Workflow Task retries, fixing running Workflows |
+| **Invalid Account** | The deposit is rejected for good, and the withdrawal is reversed | Non-retryable errors, saga compensation |
 
 ### 3. Bank operations tab
 
@@ -60,18 +60,20 @@ make demo WORKER=typescript
 make worker WORKER=typescript    # Rebuild and restart it alone
 ```
 
-| Language | `WORKER=` | SDK | How one Worker serves six Workflow Types |
-|---|---|---|---|
-| Python | `python` | `temporalio` | `AccountTransferWorkflow` for five scenarios; Bug in Workflow has its own Workflow on a per-browser queue |
-| Go | `go` | `go.temporal.io/sdk` | The same function registered under each name |
-| TypeScript | `typescript` | `@temporalio/*` | `AccountTransferWorkflow` for five scenarios; Bug in Workflow has its own Workflow on a per-browser queue |
-| Java | `java` | `io.temporal:temporal-sdk` | `DynamicWorkflow` |
-| .NET | `dotnet` | `Temporalio` | `AccountTransferWorkflow` for five scenarios; Bug in Workflow has its own Workflow on a per-browser queue |
-| Ruby | `ruby` | `temporalio` | `AccountTransferWorkflow` for five scenarios; Bug in Workflow has its own Workflow on a per-browser queue |
-| PHP | `php` | `temporal/sdk` on RoadRunner | `AccountTransferWorkflow` for five scenarios; Bug in Workflow has its own Workflow on a per-browser queue |
-| Rust | `rust` | `temporalio-sdk` | `AccountTransferWorkflow` for five scenarios; Bug in Workflow has its own Workflow on a per-browser queue |
+| Language | `WORKER=` | SDK |
+|---|---|---|
+| Python | `python` | `temporalio` |
+| Go | `go` | `go.temporal.io/sdk` |
+| TypeScript | `typescript` | `@temporalio/*` |
+| Java | `java` | `io.temporal:temporal-sdk` |
+| .NET | `dotnet` | `Temporalio` |
+| Ruby | `ruby` | `temporalio` |
+| PHP | `php` | `temporal/sdk` on RoadRunner |
+| Rust | `rust` | `temporalio-sdk` |
 
-The server starts Workflows and sends Signals by name, so it works with any of them. They share the `MoneyTransfer` Task Queue, the `approveTransfer` Signal, the `transferStatus` Query, the step events and the codec format, so `ENCRYPT=1` works with every language and one codec server decrypts them all. Run one Worker at a time: they poll the same queue and their Activity names differ, so a second language would pick up tasks it can't run.
+Every Worker has the same two Workflow Types. `AccountTransferWorkflow` runs five scenarios: the code is the same for each, and the fake bank decides whether a step fails. `AccountTransferWorkflowRecoverableFailure` runs Bug in Workflow, on a Task Queue per browser, with a v1 that has the bug and a v2 that has the fix.
+
+The server starts Workflows and sends Signals by name, so it works with any of them. They share the `MoneyTransfer` Task Queue, the `approveTransfer` and `denyTransfer` Signals, the `Step` Search Attribute, the step events and the codec format, so `ENCRYPT=1` works with every language and one codec server decrypts them all. Run one Worker at a time: they poll the same queue and their Activity names differ, so a second language would pick up tasks it can't run.
 
 With `CLOUD_ENV`, the Workers read the same address, Namespace, API key and certificate settings, but only the Python Worker has been run against Temporal Cloud. The PHP Worker can't connect yet: RoadRunner takes its TLS settings from `.rr.yaml`, which doesn't set them.
 
@@ -159,7 +161,7 @@ Go server (server/)
 Temporal Dev Server (container, local profile)
            |
 Worker in any SDK [encrypts/decrypts payloads when ENCRYPT=1]
-    |-- The account transfer Workflow (six Workflow Types, one per scenario)
+    |-- The transfer Workflow and the Bug in Workflow Workflow
     +-- Activities -> the server's internal API on 8001
 
 Codec Server (optional, ENCRYPT=1 only)
@@ -171,17 +173,17 @@ The Python Worker has two Workflows:
 - **`AccountTransferWorkflow`** in `account_transfer_workflow.py`, for five scenarios on the `MoneyTransfer` queue
 - **Bug in Workflow** in `bug_workflow.py`: a v1 class with the bug and a v2 class with the fix, under one Workflow Type. `bug_workers.py` runs each on a small Worker per browser queue.
 
-The Go and TypeScript Workers split the code the same way. The other Workers use one Workflow for all six scenarios, branching on the Workflow Type.
+The Workers in the other SDKs split the code the same way.
 
 ## Transfer Flow
 
 1. **Validate** — check accounts exist and amount is valid
-2. **Withdraw** — remove funds from source account (register compensation first)
-3. **[Approval]** — wait for bank employee signal (Human-in-the-Loop only)
-4. **Deposit** — add funds to destination account (retries on API Downtime)
+2. **[Approval]** — wait up to 30 seconds for a bank employee's Signal (transfers over 1,000 only), before any money moves
+3. **Withdraw** — remove funds from source account (retries on API Downtime)
+4. **Deposit** — add funds to destination account
 5. **Notify** — send success notification
 
-**Compensation (saga pattern):** If any step after withdrawal fails, the workflow reverses the withdrawal automatically and notifies the customer. No manual intervention needed.
+**Compensation (saga pattern):** If the deposit fails for good, the workflow reverses the withdrawal automatically. No manual intervention needed.
 
 ## Sessions and crashable workspaces
 
@@ -217,7 +219,7 @@ The client IP is the TCP peer unless that peer is a trusted proxy; then it is th
 
 ```
 ├── frontend/              # React 19 + Vite + TypeScript + Tailwind 4
-│   └── src/components/    # PhoneFrame, TransferTracker, BankOperations, etc.
+│   └── src/components/    # AccountsList, TransferTracker, BankOperations, etc.
 ├── server/                # Go server: the SPA, the browser API and the Workers' callbacks
 ├── workflows/
 │   ├── python/            # Python worker: the transfer Workflow, the Bug in Workflow code, Activities and tests
@@ -243,10 +245,10 @@ The client IP is the TCP peer unless that peer is a trusted proxy; then it is th
 
 ```bash
 make dev     # The stack plus a Vite dev server on :5173; the server rebuilds when a file under server/ changes
-make test    # go vet and go test -race on the server; the Go, Java, TypeScript, Python and .NET Worker tests, with Ruff on the Python Worker; type-check, ESLint and build the frontend
+make test    # go vet and go test -race on the server; the tests of all eight Workers, with Ruff on Python and Clippy on Rust; type-check, ESLint and build the frontend
 ```
 
-`make test` doesn't cover the other Workers, and skips the Go tests that start a Temporal dev server; run those with `go test ./...` in `workflows/go` with the `temporal` CLI installed. `make worker WORKER=<language>` compiles one in its image. The excerpts in `frontend/src/data/workflowCode.ts` are copied by hand, so update them when a Workflow changes.
+For the Go Worker, `make test` skips the tests that start a Temporal dev server; run those with `go test ./...` in `workflows/go`, with the `temporal` CLI on your `PATH`. `make worker WORKER=<language>` compiles one in its image. The excerpts in `frontend/src/data/workflowCode.ts` are copied by hand, so update them when a Workflow changes.
 
 In `make dev`, a save under `server/` rebuilds and restarts the server in a few seconds, which forgets every browser's session, and Vite reloads the app. Use the app on :5173: the copy on :8000 is the one built into the server. The Worker doesn't reload. Restart the Python Worker after an edit with `docker compose restart worker-python`, and rebuild the others with `make worker WORKER=<language>`.
 
@@ -267,7 +269,7 @@ make ide WORKER=java     # Temporal, the app and the fake bank; no Worker contai
 | Python | module `banking_workflows.worker` (uv project at the repository root) | `uv run --package banking-demo-workflows worker` |
 | TypeScript | `workflows/typescript/src/worker.ts`, after `npm install` and `npm run build` | `cd workflows/typescript && npm install && npm run build && npm start` |
 | .NET | `workflows/dotnet/BankingWorker.csproj` | `cd workflows/dotnet && dotnet run` |
-| Ruby | `workflows/ruby/worker.rb`, after `bundle install` | `cd workflows/ruby && bundle install && bundle exec ruby worker.rb` |
+| Ruby | `workflows/ruby/worker.rb`, after `bundle install`. Needs Ruby 3.4 or later | `cd workflows/ruby && bundle install && bundle exec ruby worker.rb` |
 | PHP | RoadRunner runs `worker.php`: start `rr serve -c .rr.yaml` in `workflows/php`, after `composer install`. `rr` must be on your `PATH`, because Bug in Workflow starts one more `rr` per queue | `cd workflows/php && composer install && rr serve -c .rr.yaml` |
 | Rust | `workflows/rust/src/main.rs` (Cargo project) | `cd workflows/rust && cargo run --release` |
 

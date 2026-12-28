@@ -5,11 +5,9 @@ COPY workflows/dotnet/BankingWorker.csproj ./
 COPY workflows/dotnet/Tests/BankingWorker.Tests.csproj Tests/
 RUN dotnet restore Tests/BankingWorker.Tests.csproj
 COPY workflows/dotnet/ .
-# A local test build leaves Tests/bin and Tests/obj, which hold paths from the host.
 # Publish for this platform only, so the image carries one copy of the SDK's
 # native library instead of one per platform.
-RUN rm -rf Tests/bin Tests/obj \
-    && dotnet publish BankingWorker.csproj -c Release -o /app --use-current-runtime --self-contained false
+RUN dotnet publish BankingWorker.csproj -c Release -o /app --use-current-runtime --self-contained false
 
 # make test: build and run the tests. They download Temporal's test server and
 # dev server.

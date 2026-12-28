@@ -8,11 +8,11 @@ A customer sends money between accounts in a phone banking app, and a Temporal W
 
 The demo makes five problems visible:
 
-- **A bank API goes down partway through a transfer.** The withdrawal call fails four times and then recovers. The Workflow retries it on a backoff and the transfer finishes. Beat 2 shows it.
-- **The money left one account and can't reach the other.** The deposit is rejected for good, so the Workflow reverses the withdrawal. Beat 3 shows it.
-- **Some transfers need a person to approve them before the money moves.** The Workflow waits for a bank employee's approval, with a 30-second deadline. Beat 4 shows it.
-- **A bug in the transfer code.** The transfer pauses where the bug is instead of failing, and finishes once the fix is deployed. Beat 5 shows it, with a **Deploy code fix** button.
-- **The server running the transfer code crashes.** The transfer waits, and carries on from its last finished step when a Worker comes back. Beat 8 shows it, in a crashable environment or locally.
+- **A bank API goes down partway through a transfer.** The withdrawal call fails four times and then recovers. The Workflow retries it on a backoff and the transfer finishes. Walkthrough section 2 shows it.
+- **The money left one account and can't reach the other.** The deposit is rejected for good, so the Workflow reverses the withdrawal. Section 3 shows it.
+- **Some transfers need a person to approve them before the money moves.** The Workflow waits for a bank employee's approval, with a 30-second deadline. Section 4 shows it.
+- **A bug in the transfer code.** The transfer pauses where the bug is instead of failing, and finishes once the fix is deployed. Section 5 shows it, with a **Deploy code fix** button.
+- **The server running the transfer code crashes.** The transfer waits, and carries on from its last finished step when a Worker comes back. Section 8 shows it, in a crashable environment or locally.
 
 ## Before you start
 
@@ -41,9 +41,9 @@ The public demo has limits that a presenter can reach:
 
 The banner keeps you on the review screen with your accounts and amount, so you can confirm again once the reason has passed.
 
-To crash the Worker (beat 8), press **Create crashable environment** on the demo's catalog page, wait for **Running**, and press **Open environment**. It's your own copy of the app with its own Worker and its own Temporal dev server, so **Temporal UI** there opens that environment's Temporal UI, not the shared Namespace. It deletes itself after an hour unless you press **Extend +1h**.
+To crash the Worker (section 8 of the walkthrough), press **Create crashable environment** on the demo's catalog page, wait for **Running**, and press **Open environment**. It's your own copy of the app with its own Worker and its own Temporal dev server, so **Temporal UI** there opens that environment's Temporal UI, not the shared Namespace. It deletes itself after an hour unless you press **Extend +1h**.
 
-Turning on encryption (beat 7) needs a local run. **Deploy code fix** (beat 5) works wherever the Worker has it: the Java, Go, TypeScript, Python, .NET, Ruby, PHP and Rust Workers. tmprl-demo.cloud runs the Go Worker, so it has it once the catalog deploys this version.
+Turning on encryption (section 7) needs a local run. **Deploy code fix** (section 5) works wherever the Worker has it: the Java, Go, TypeScript, Python, .NET, Ruby, PHP and Rust Workers. tmprl-demo.cloud runs the Go Worker, so it has it once the catalog deploys this version.
 
 ## Start it
 
@@ -64,14 +64,14 @@ To give a panel more room on screen, drag the divider between two panels. Double
 
 ## The walkthrough
 
-Every beat starts the same way: pick the scenario, then send a transfer.
+Every section starts the same way: pick the scenario, then send a transfer.
 
 1. Click the **Scenario:** button in the top-right corner (**Demo settings**) and click a scenario under **Choose a scenario**. The settings close and the phone goes back to **My Accounts**.
 2. On the phone, press **Send money**. Pick a **From** and a **To** account, type an amount or press one of **$50**, **$100**, **$250**, **$500**, and press **Review transfer**.
 3. Press **Confirm transfer**. The phone switches to **Transfer Status**.
 4. When it finishes, press **New transfer** to go back to the accounts.
 
-To show the Workflow in another SDK language, pick it in the tabs under **Workflow code**. The tabs only change what the panel shows. To run a different Worker, start the demo with `make demo WORKER=<language>`; every beat works the same way on all eight.
+To show the Workflow in another SDK language, pick it in the tabs under **Workflow code**. The tabs only change what the panel shows. To run a different Worker, start the demo with `make demo WORKER=<language>`; every section works the same way on all eight.
 
 The balances on screen are mock data and don't change after a transfer.
 
@@ -119,7 +119,7 @@ This scenario fails every transfer, whichever accounts you pick. The **Invalid T
 5. Say: "The Workflow has been waiting for a Signal from the bank's back office. It isn't holding a thread or polling a database. When the employee approves, Temporal delivers the Signal and the transfer carries on. It can wait like that for 30 seconds or 30 days."
 6. For proof, open the execution and find the `WorkflowExecutionSignaled` event for `approveTransfer`.
 
-Don't use this beat to show compensation. If no one approves in 30 seconds, the Workflow fails with `ApprovalTimeout` and the withdrawal isn't reversed. **Await approval** turns red and the phone shows **Transfer not approved**. **Deny** sends the `denyTransfer` Signal, and the Workflow fails at once with `ApprovalDenied`. Approval comes before the withdrawal, so either way no money moved and there's nothing to reverse. Use beat 3 for compensation.
+Don't use this section to show compensation. If no one approves in 30 seconds, the Workflow fails with `ApprovalTimeout` and the withdrawal isn't reversed. **Await approval** turns red and the phone shows **Transfer not approved**. **Deny** sends the `denyTransfer` Signal, and the Workflow fails at once with `ApprovalDenied`. Approval comes before the withdrawal, so either way no money moved and there's nothing to reverse. Use the Invalid Account section for compensation.
 
 ### 5. A bug pauses the transfer until you deploy a fix (Bug in Workflow)
 
@@ -174,13 +174,13 @@ To show that the app doesn't need a Worker, use **Human-in-the-Loop**: take the 
 
 ## Show it in code
 
-The links to Python files open them in this repository; the other links point at a fixed commit. Open a file locally with `code -g <path>:<line>`.
+Links to a path open the file as it is in this repository; links to github.com point at a fixed commit. Open a file locally with `code -g <path>:<line>`.
 
 The entries show the Python Worker. `AccountTransferWorkflow`, in `account_transfer_workflow.py`, runs five scenarios: the same code for each, and the fake bank decides whether a step fails. **Bug in Workflow** runs its own Workflow, in `bug_workflow.py`.
 
 ### Retry a flaky bank API without writing retry code
 
-**When to use it:** after beat 2 or beat 8, or when someone asks what it took to survive the outage.
+**When to use it:** after the API Downtime or the crash section, or when someone asks what it took to survive the outage.
 
 **Where it is:** [`workflows/python/src/banking_workflows/models.py` lines 16–18](workflows/python/src/banking_workflows/models.py#L16-L18) (`code -g workflows/python/src/banking_workflows/models.py:16`), shared by both Workflows, and [`account_transfer_workflow.py` lines 81–87](workflows/python/src/banking_workflows/account_transfer_workflow.py#L81-L87), and the bank call's error handling in [`activities.py` lines 141–153](workflows/python/src/banking_workflows/activities.py#L141-L153) and [`bank.py` lines 31–34](workflows/python/src/banking_workflows/bank.py#L31-L34)
 
@@ -202,10 +202,10 @@ withdrawal = await workflow.execute_activity_method(
 
 **What you need to understand:**
 
-- With Temporal's default Retry Policy, the first retry waits 1 second, and each wait doubles, up to 100 seconds. In beat 2 the bank answers 503 four times, so the waits are 1, 2, 4 and 8 seconds before the fifth attempt succeeds.
+- With Temporal's default Retry Policy, the first retry waits 1 second, and each wait doubles, up to 100 seconds. In API Downtime the bank answers 503 four times, so the waits are 1, 2, 4 and 8 seconds before the fifth attempt succeeds.
 - The default has no attempt limit, so the Activity retries until it succeeds. The 5-second `start_to_close_timeout` limits one attempt, not the total. To cap the total time, add a `schedule_to_close_timeout`; to cap the count, pass a `RetryPolicy` with `maximum_attempts`.
 - The Activity decides which bank errors are worth retrying: a 5xx, a 408, a 429, a timeout or a reply without a confirmation ID raises a retryable `ApplicationError`; anything else is the next entry.
-- The same settings carry beat 8. An attempt that was running on a crashed Worker times out after 5 seconds and runs again on the next Worker. With no total cap, the transfer waits as long as the Worker is gone.
+- The same settings explain the crash section. An attempt that was running on a crashed Worker times out after 5 seconds and runs again on the next Worker. With no total cap, the transfer waits as long as the Worker is gone.
 - Temporal schedules each retry on the server. The Worker holds nothing while it waits, and a Worker restart in the middle doesn't reset the count.
 - The Workflow makes an idempotency key with `workflow.uuid4()` and passes it to `withdraw` and `deposit`. `workflow.uuid4()` returns the same value when the Workflow replays. The fake bank gives a retried call with the same key the same confirmation ID, as a real bank API would.
 
@@ -215,7 +215,7 @@ withdrawal = await workflow.execute_activity_method(
 
 ### Stop retrying when retrying can't help
 
-**When to use it:** during beat 3, or when someone asks how Temporal knows not to retry forever.
+**When to use it:** during the Invalid Account section, or when someone asks how Temporal knows not to retry forever.
 
 **Where it is:** [`workflows/python/src/banking_workflows/activities.py` lines 141–153](workflows/python/src/banking_workflows/activities.py#L141-L153) (`code -g workflows/python/src/banking_workflows/activities.py:141`)
 
@@ -233,7 +233,7 @@ return ApplicationError(err.message, type="BankUnavailable")
 **What you need to understand:**
 
 - In the Invalid Account scenario the bank answers the deposit with 422, "Account is invalid". A 4xx will fail again, so the Activity raises `ApplicationError` with `non_retryable=True`, which tells Temporal to fail the Activity on this attempt, whatever the Retry Policy says. The deposit runs once.
-- Any other exception from an Activity is retryable by default; that's why the withdrawal in beat 2 retried.
+- Any other exception from an Activity is retryable by default; that's why the withdrawal in API Downtime retried.
 - The error `type` lets you choose in one place instead: list `"BankRejected"` in a Retry Policy's `non_retryable_error_types`, and the Activity can raise a plain retryable error.
 
 **Docs:** [Failures: Application Failure](https://docs.temporal.io/references/failures#application-failure), [Python error handling](https://docs.temporal.io/develop/python/best-practices/error-handling)
@@ -265,16 +265,16 @@ except ActivityError as err:
 **What you need to understand:**
 
 - This is the saga pattern in its plainest form: a `try` around the step that can fail, and the step that undoes the earlier one in the `except`.
-- The deposit only fails into the `except` once its retries are over. A transient deposit outage would retry like beat 2 and never reach this code. A cancelled transfer is raised again instead of undone.
+- The deposit only fails into the `except` once its retries are over. A transient deposit outage would retry like the withdrawal in API Downtime and never reach this code. A cancelled transfer is raised again instead of undone.
 - `undo_withdraw` is given the withdrawal's confirmation, so the bank knows which withdrawal to reverse. It has the same unlimited default retries, so the refund keeps trying until the bank accepts it. Temporal keeps the Workflow's place through Worker restarts while it does.
 - Raising `ApplicationError` afterwards fails the Workflow with type `DepositFailed`, so the failed transfer is easy to find. Raising a plain Python exception here would pause the Workflow instead; see the bug entry below.
-- Only the deposit is covered. The approval in beat 4 comes before the withdrawal, so a timeout or a denial has no money to return. A transfer with more steps would keep a list of undo steps and run it in reverse.
+- Only the deposit is covered. The approval in Human-in-the-Loop comes before the withdrawal, so a timeout or a denial has no money to return. A transfer with more steps would keep a list of undo steps and run it in reverse.
 
 **Docs:** [Saga pattern](https://docs.temporal.io/design-patterns/saga-pattern)
 
 ### Wait for a person's approval, with a deadline
 
-**When to use it:** during beat 4, or when someone asks how the Workflow waits for the back office.
+**When to use it:** during the Human-in-the-Loop section, or when someone asks how the Workflow waits for the back office.
 
 **Where it is:** [`workflows/python/src/banking_workflows/account_transfer_workflow.py` lines 57–79](workflows/python/src/banking_workflows/account_transfer_workflow.py#L57-L79) (`code -g workflows/python/src/banking_workflows/account_transfer_workflow.py:57`) and the Signal handlers at [lines 38–45](workflows/python/src/banking_workflows/account_transfer_workflow.py#L38-L45). **Approve** sends the Signal from the Go server, in [`server/internal/httpapi/approvals.go` lines 58–73](https://github.com/temporal-sa/temporal-demo-banking-app-money-transfer/blob/732e40ddc86f1643882d5a90b0da6404625cf9d2/server/internal/httpapi/approvals.go#L58-L73) (`code -g server/internal/httpapi/approvals.go:58`), through [`server/internal/temporal/client.go` lines 46–49](https://github.com/temporal-sa/temporal-demo-banking-app-money-transfer/blob/80b5da138e759d5cc4ebdebf7960ca5ac8202b75/server/internal/temporal/client.go#L46-L49).
 
@@ -319,7 +319,7 @@ return c.c.SignalWorkflow(ctx, workflowID, "", signalName, nil)
 **What you need to understand:**
 
 - Only a transfer over 1,000 waits. `wait_condition` blocks until a decision arrives or 30 seconds pass. Temporal keeps the wait and the timer durable, so a Worker restart during the wait doesn't lose either.
-- The `approveTransfer` and `denyTransfer` Signals record the decision. The server sends them by Workflow ID, with the Go SDK's client; they don't need anything from the Worker, so they work while the Worker is down (beat 8).
+- The `approveTransfer` and `denyTransfer` Signals record the decision. The server sends them by Workflow ID, with the Go SDK's client; they don't need anything from the Worker, so they work while the Worker is down (see the crash section).
 - A denial fails the transfer at once with `ApprovalDenied`. On timeout, `wait_condition` raises `asyncio.TimeoutError`, and the Workflow removes the pending card and fails with `ApprovalTimeout`. Both happen before the withdrawal, so no money has moved.
 - In production the deadline would be hours or days, not 30 seconds. The wait costs the same either way.
 
@@ -327,7 +327,7 @@ return c.c.SignalWorkflow(ctx, workflowID, "", signalName, nil)
 
 ### A bug pauses the Workflow instead of failing it
 
-**When to use it:** during beat 5, or when someone asks what happens to in-flight transfers when the code is wrong.
+**When to use it:** during the Bug in Workflow section, or when someone asks what happens to in-flight transfers when the code is wrong.
 
 **Where it is:** [`workflows/python/src/banking_workflows/bug_workflow.py` lines 44–47](workflows/python/src/banking_workflows/bug_workflow.py#L44-L47) (`code -g workflows/python/src/banking_workflows/bug_workflow.py:44`), in version 1 of the Bug in Workflow code. Version 2, `AccountTransferWorkflowRecoverableFailureFixed` in the same file, is the same code without these lines.
 
@@ -349,7 +349,7 @@ if SIMULATE_BUG:
 
 ### Tag each transfer with the step it's on
 
-**When to use it:** during beat 6, or when someone asks how operations would find stuck transfers.
+**When to use it:** during the Advanced Visibility section, or when someone asks how operations would find stuck transfers.
 
 **Where it is:** [`workflows/python/src/banking_workflows/account_transfer_workflow.py` line 26](workflows/python/src/banking_workflows/account_transfer_workflow.py#L26) and [lines 116–119](workflows/python/src/banking_workflows/account_transfer_workflow.py#L116-L119) (`code -g workflows/python/src/banking_workflows/account_transfer_workflow.py:116`); the attribute is created by the `temporal` service's `--search-attribute Step=Keyword` flag in [`docker-compose.yml` line 40](https://github.com/temporal-sa/temporal-demo-banking-app-money-transfer/blob/80b5da138e759d5cc4ebdebf7960ca5ac8202b75/docker-compose.yml#L40), or without Docker in [`scripts/start.sh` line 143](https://github.com/temporal-sa/temporal-demo-banking-app-money-transfer/blob/f56789c080051664509ba6ca924e4b90b1fc4cc9/scripts/start.sh#L143)
 
@@ -374,7 +374,7 @@ def set_step(step: str) -> None:
 
 ### Encrypt payloads before they leave the Worker
 
-**When to use it:** during beat 7, or when someone asks whether Temporal sees their customers' data.
+**When to use it:** during the encryption section, or when someone asks whether Temporal sees their customers' data.
 
 **Where it is:** [`workflows/python/src/banking_workflows/worker.py` lines 42–49](workflows/python/src/banking_workflows/worker.py#L42-L49) (`code -g workflows/python/src/banking_workflows/worker.py:42`) and [`workflows/python/src/banking_workflows/codec.py` lines 29–39](https://github.com/temporal-sa/temporal-demo-banking-app-money-transfer/blob/4f38b74a1f168848761bdded762bff51cf6bf0d2/workflows/python/src/banking_workflows/codec.py#L29-L39)
 
@@ -417,14 +417,14 @@ async def encode(self, payloads: Iterable[Payload]) -> List[Payload]:
 
 **When to use it:** when someone asks what this looks like in their language.
 
-**Where it is:** one Workflow file per SDK, and the tabs under **Workflow code** show an excerpt of each.
+**Where it is:** one transfer Workflow file per SDK, and the tabs under **Workflow code** show an excerpt of each. The Bug in Workflow files are listed under the Bug in Workflow section.
 
 | SDK | Workflow |
 |---|---|
 | Python | [`workflows/python/src/banking_workflows/account_transfer_workflow.py`](workflows/python/src/banking_workflows/account_transfer_workflow.py) |
-| Go | [`workflows/go/transfer/workflow.go`](https://github.com/temporal-sa/temporal-demo-banking-app-money-transfer/blob/123994f51ad31b37844a4a903036ff8a16181348/workflows/go/transfer/workflow.go) |
-| TypeScript | [`workflows/typescript/src/workflows.ts`](https://github.com/temporal-sa/temporal-demo-banking-app-money-transfer/blob/123994f51ad31b37844a4a903036ff8a16181348/workflows/typescript/src/workflows.ts) |
-| Java | [`workflows/java/src/main/java/banking/AccountTransferWorkflow.java`](https://github.com/temporal-sa/temporal-demo-banking-app-money-transfer/blob/123994f51ad31b37844a4a903036ff8a16181348/workflows/java/src/main/java/banking/AccountTransferWorkflow.java) |
+| Go | [`workflows/go/transfer/workflow.go`](workflows/go/transfer/workflow.go) |
+| TypeScript | [`workflows/typescript/src/workflows.ts`](workflows/typescript/src/workflows.ts) |
+| Java | [`workflows/java/src/main/java/banking/AccountTransferWorkflowImpl.java`](workflows/java/src/main/java/banking/AccountTransferWorkflowImpl.java) |
 | .NET | [`workflows/dotnet/AccountTransferWorkflow.workflow.cs`](workflows/dotnet/AccountTransferWorkflow.workflow.cs) |
 | Ruby | [`workflows/ruby/lib/banking/account_transfer_workflow.rb`](workflows/ruby/lib/banking/account_transfer_workflow.rb) |
 | PHP | [`workflows/php/src/AccountTransferWorkflow.php`](workflows/php/src/AccountTransferWorkflow.php) |
@@ -433,9 +433,9 @@ async def encode(self, payloads: Iterable[Payload]) -> List[Payload]:
 **What you need to understand:**
 
 - Each one reads the same way: validate, wait for approval if the transfer needs it, withdraw, deposit, notify. The 5 second timeout and the 30 second approval deadline are the same in each.
-- The scenario is the Workflow Type name. Java uses a dynamic Workflow. TypeScript, Python, .NET, Ruby, PHP and Rust run `AccountTransferWorkflow` for five scenarios and `AccountTransferWorkflowRecoverableFailure` for Bug in Workflow. Go registers one function under all six names.
+- All eight have the same two Workflow Types: `AccountTransferWorkflow` for five scenarios, and `AccountTransferWorkflowRecoverableFailure` for Bug in Workflow, with v1 and v2 each on its own small Worker.
 - The approval wait is the idiom to compare: `wait_condition` with a timeout in Python, `AwaitWithTimeout` in Go, `condition` in TypeScript, `Workflow.await` in Java, `WaitConditionAsync` in .NET, `Workflow.timeout` around `wait_condition` in Ruby, `awaitWithTimeout` in PHP, and a `select!` over `wait_condition` and a timer in Rust.
-- The bug beat depends on one rule that holds in all eight: an error that isn't a Temporal failure fails the Workflow Task, not the Workflow. In Go and Rust that error is a panic, and in PHP it's an `\Error`, because a PHP `\Exception` fails the Workflow. In the rest it's a plain exception.
+- The Bug in Workflow section depends on one rule that holds in all eight: an error that isn't a Temporal failure fails the Workflow Task, not the Workflow. In Go and Rust that error is a panic, and in PHP it's an `\Error`, because a PHP `\Exception` fails the Workflow. In the rest it's a plain exception.
 - All eight encrypt to the same format, so the Python codec server decrypts any of them. PHP has no payload codec, so `EncryptingConverter` wraps the default converter instead.
 
 **Docs:** [Temporal SDKs](https://docs.temporal.io/encyclopedia/temporal-sdks), [Worker Versioning](https://docs.temporal.io/production-deployment/worker-deployments/worker-versioning)
@@ -445,7 +445,7 @@ async def encode(self, payloads: Iterable[Payload]) -> List[Payload]:
 When someone asks what they'd change for their own system, these are the parts to leave out:
 
 - **The bank is simulated.** [`server/internal/httpapi/bank.go`](server/internal/httpapi/bank.go): the app's server plays the bank. It fails a withdrawal with 503 on attempts 1 to 4 in API Downtime and a deposit with 422 in Invalid Account. The Activities call it over HTTP, in [`workflows/python/src/banking_workflows/bank.py`](workflows/python/src/banking_workflows/bank.py), as they would call a real bank's API.
-- **The scenario is the Workflow Type name.** [`server/internal/httpapi/public.go` lines 65–74](https://github.com/temporal-sa/temporal-demo-banking-app-money-transfer/blob/732e40ddc86f1643882d5a90b0da6404625cf9d2/server/internal/httpapi/public.go#L65-L74) maps each scenario to a Workflow Type. In Python, five scenarios run the same transfer Workflow and the fake bank makes the difference; Bug in Workflow has its own Workflow so the bug can be fixed during the demo. SDKs with a dynamic Workflow branch on the name instead. A real system has one transfer Workflow.
+- **The scenario picks the Workflow Type.** [`server/internal/httpapi/public.go` lines 65–78](server/internal/httpapi/public.go#L65-L78) maps each scenario to a Workflow Type. In every SDK, five scenarios run the same transfer Workflow and the fake bank makes the difference; Bug in Workflow has its own Workflow so the bug can be fixed during the demo. A real system has one transfer Workflow.
 - **The UI events.** [`workflows/python/src/banking_workflows/backend.py`](workflows/python/src/banking_workflows/backend.py): Activities post their progress to the server's internal port, by Workflow ID, so the screen can animate. The pending-approval list in **Bank operations** is kept the same way.
 - **The browser sessions.** [`server/internal/session/store.go`](https://github.com/temporal-sa/temporal-demo-banking-app-money-transfer/blob/732e40ddc86f1643882d5a90b0da6404625cf9d2/server/internal/session/store.go): the server keeps each browser's scenario and transfers in memory, so presenters sharing a deployment don't collide, and forgets them after 30 idle minutes. A real app has its own users and stores transfers in a database.
 - **The limits.** The rate limits and the cap of three transfers in progress per browser protect a public demo's Temporal usage; the README's [Limits for public traffic](README.md#limits-for-public-traffic) lists them. A real bank sets its own.

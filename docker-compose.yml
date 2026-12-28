@@ -9,6 +9,9 @@
 # Profiles:    python, go, typescript, java, dotnet, ruby, php, rust
 
 x-worker: &worker
+  # A small init process runs as PID 1, passes on signals and reaps exited child
+  # processes, such as the RoadRunner processes the PHP Worker starts.
+  init: true
   # These SDKs read an empty value as a setting, so the TLS paths and the API key
   # are left out entirely unless they're in use.
   env_file:
@@ -105,6 +108,7 @@ services:
 
   # -- Worker (Python) --
   worker-python:
+    init: true
     build:
       context: .
       dockerfile: docker/worker-python.Dockerfile

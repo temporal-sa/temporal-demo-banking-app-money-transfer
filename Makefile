@@ -78,7 +78,7 @@ ide: ## Start everything but the Worker, and publish the callback port, to run t
 dev: ## Start the stack plus a Vite dev server on :5173; the server and the app reload on save
 	$(COMPOSE) --file docker-compose.yml --file docker-compose.dev.yml up --build --watch
 
-worker: ## Rebuild and restart the Worker alone, as after the fix in beat 5
+worker: ## Rebuild and restart the Worker alone, as after fixing the Bug in Workflow code by hand
 	$(COMPOSE) up --build --detach --wait worker-$(WORKER)
 
 reset: ## Terminate running transfers and clear the server's memory (local dev server only)

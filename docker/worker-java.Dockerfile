@@ -9,4 +9,8 @@ RUN gradle test --no-daemon
 
 FROM eclipse-temurin:21-jre
 COPY --from=build /app/build/install/worker /app
+# Run as a non-root user. A numeric UID lets Kubernetes' runAsNonRoot check it
+# without a lookup.
+RUN useradd --uid 10001 --no-create-home --shell /usr/sbin/nologin app
+USER 10001
 CMD ["/app/bin/worker"]

@@ -25,7 +25,4 @@ public final class Transfers {
 
     /** What a finished transfer returns: the bank's confirmation for each side. */
     public record TransferResult(String withdrawalId, String depositId) {}
-
-    /** What the transferStatus Query returns. */
-    public record TransferStatus(String step, String state, int approvalSeconds) {}
 }

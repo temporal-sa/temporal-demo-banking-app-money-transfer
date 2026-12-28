@@ -2,8 +2,6 @@ package banking;
 
 import banking.Transfers.TransferInput;
 import banking.Transfers.TransferResult;
-import banking.Transfers.TransferStatus;
-import io.temporal.workflow.QueryMethod;
 import io.temporal.workflow.SignalMethod;
 import io.temporal.workflow.WorkflowInterface;
 import io.temporal.workflow.WorkflowMethod;
@@ -21,7 +19,4 @@ public interface AccountTransferWorkflow {
     /** A bank employee denies a transfer that's over the approval limit. */
     @SignalMethod(name = "denyTransfer")
     void denyTransfer();
-
-    @QueryMethod(name = "transferStatus")
-    TransferStatus transferStatus();
 }
