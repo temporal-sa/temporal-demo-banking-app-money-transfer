@@ -26,8 +26,6 @@ final class AccountTransferWorkflow
 
     /** @var TransferActivitiesInterface the Activities, called through Temporal */
     private object $activities;
-    private bool $decided = false;
-    private bool $approved = false;
 
     public function __construct()
     {
@@ -38,17 +36,17 @@ final class AccountTransferWorkflow
     }
 
     // A bank employee's decision arrives as a Signal
+    private ?bool $approved = null; // null until a bank employee decides
+
     #[SignalMethod(name: 'approveTransfer')]
     public function approveTransfer(): void
     {
-        $this->decided = true;
         $this->approved = true;
     }
 
     #[SignalMethod(name: 'denyTransfer')]
     public function denyTransfer(): void
     {
-        $this->decided = true;
         $this->approved = false;
     }
 
@@ -66,7 +64,7 @@ final class AccountTransferWorkflow
         if ($input['amount'] > self::APPROVAL_LIMIT) {
             self::setStep('Approval');
             yield $this->activities->registerApproval($input);
-            $decided = yield Workflow::awaitWithTimeout(self::APPROVAL_SECONDS, fn() => $this->decided);
+            $decided = yield Workflow::awaitWithTimeout(self::APPROVAL_SECONDS, fn() => $this->approved !== null);
             if (!$decided) {
                 yield $this->activities->removeApproval();
                 throw Failures::plain(new ApplicationFailure(
@@ -82,20 +80,12 @@ final class AccountTransferWorkflow
 
         // Withdraw
         self::setStep('Withdraw');
-        $withdrawal = yield $this->activities->withdraw([
-            'account' => $input['fromAccount'],
-            'amount' => $input['amount'],
-            'idempotencyKey' => $idempotencyKey,
-        ]);
+        $withdrawal = yield $this->activities->withdraw(BankRequest::from($input, $idempotencyKey));
 
         // Deposit, and undo the withdrawal if it fails for good
         self::setStep('Deposit');
         try {
-            $deposit = yield $this->activities->deposit([
-                'account' => $input['toAccount'],
-                'amount' => $input['amount'],
-                'idempotencyKey' => $idempotencyKey,
-            ]);
+            $deposit = yield $this->activities->deposit(BankRequest::to($input, $idempotencyKey));
         } catch (ActivityFailure $e) {
             if ($e->getPrevious() instanceof CanceledFailure) {
                 throw $e;
