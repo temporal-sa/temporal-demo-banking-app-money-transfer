@@ -7,7 +7,7 @@ declare(strict_types=1);
 //
 // It runs one of two Workers:
 // - the main Worker, with every scenario but Bug in Workflow, on the shared
-//   queue (rr serve -c .rr.yaml);
+//   queue (php serve.php, which runs rr serve -c .rr.yaml);
 // - a Bug in Workflow Worker, on one browser's queue, when bug_workers.php
 //   starts it with BANKING_BUG_QUEUE set (rr serve -c .rr.bug.yaml).
 
@@ -15,6 +15,7 @@ use Banking\BackendClient;
 use Banking\BankClient;
 use Banking\EncryptingConverter;
 use Banking\StderrLogger;
+use Banking\TemporalConnection;
 use Banking\TransferActivities;
 use Banking\TransferSettings;
 use Banking\Workers;
@@ -25,7 +26,8 @@ require __DIR__ . '/vendor/autoload.php';
 
 $backendUrl = \getenv('BANKING_BACKEND_URL') ?: '';
 $activities = new TransferActivities(new BackendClient($backendUrl), new BankClient($backendUrl));
-$factory = WorkerFactory::create(Workers::dataConverter());
+// RoadRunner sends the API key, if one is set, with each call to Temporal.
+$factory = WorkerFactory::create(Workers::dataConverter(), null, TemporalConnection::fromEnvironment()->credentials());
 $logger = new StderrLogger();
 
 $bugQueue = \getenv('BANKING_BUG_QUEUE') ?: '';

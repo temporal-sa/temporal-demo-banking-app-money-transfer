@@ -161,6 +161,7 @@ final class WorkflowTest extends WorkflowTestCase
         $failure = self::failureOf($run);
 
         self::assertSame('ApprovalDenied', $failure->getType());
+        self::assertSame('Transfer denied by a bank employee', $failure->getOriginalMessage());
         // No RemoveApproval: the transfer ended on the denial, not on the timeout.
         self::assertSame(['Validate', 'RegisterApproval'], $this->activities($run));
     }
@@ -171,12 +172,9 @@ final class WorkflowTest extends WorkflowTestCase
         $failure = self::failureOf($run);
 
         self::assertSame('DepositFailed', $failure->getType());
-        // The PHP SDK sends a failure's message as "Type: message", a blank
-        // line, then its flags. The message part must be the bank's own words.
-        self::assertSame(
-            "DepositFailed: Account is invalid\n\nnonRetryable=true",
-            $failure->getOriginalMessage(),
-        );
+        // The bank's own words, without the type or flags the PHP SDK would add.
+        self::assertSame('Account is invalid', $failure->getOriginalMessage());
+        self::assertTrue($failure->isNonRetryable());
         $scheduled = $this->scheduled($run);
         self::assertSame(['Validate', 'Withdraw', 'Deposit', 'UndoWithdraw'], \array_column($scheduled, 0));
         self::assertSame(['confirmationId' => 'CONF-W'], $scheduled[3][1], "the undo was given the withdrawal's confirmation");

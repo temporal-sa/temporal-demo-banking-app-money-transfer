@@ -69,14 +69,14 @@ final class AccountTransferWorkflow
             $decided = yield Workflow::awaitWithTimeout(self::APPROVAL_SECONDS, fn() => $this->decided);
             if (!$decided) {
                 yield $this->activities->removeApproval();
-                throw new ApplicationFailure(
+                throw Failures::plain(new ApplicationFailure(
                     \sprintf('Approval not received within %d seconds', self::APPROVAL_SECONDS),
                     'ApprovalTimeout',
                     true,
-                );
+                ));
             }
             if (!$this->approved) {
-                throw new ApplicationFailure('Transfer denied by a bank employee', 'ApprovalDenied', true);
+                throw Failures::plain(new ApplicationFailure('Transfer denied by a bank employee', 'ApprovalDenied', true));
             }
         }
 
@@ -101,7 +101,7 @@ final class AccountTransferWorkflow
                 throw $e;
             }
             yield $this->activities->undoWithdraw($withdrawal);
-            throw new ApplicationFailure(self::reason($e), 'DepositFailed', true);
+            throw Failures::plain(new ApplicationFailure(self::reason($e), 'DepositFailed', true));
         }
 
         // Send notification
@@ -122,21 +122,11 @@ final class AccountTransferWorkflow
 
     /**
      * The bank's message inside an Activity failure, without the "activity
-     * error" wrapping around it. The PHP SDK sends a failure's message as
-     * "Type: message" followed by a blank line and its flags, so keep only
-     * the message part.
+     * error" wrapping around it.
      */
     private static function reason(ActivityFailure $e): string
     {
         $cause = $e->getPrevious();
-        if (!$cause instanceof ApplicationFailure) {
-            return $e->getMessage();
-        }
-        $message = $cause->getOriginalMessage();
-        $prefix = $cause->getType() . ': ';
-        if (str_starts_with($message, $prefix)) {
-            $message = substr($message, strlen($prefix));
-        }
-        return explode("\n", $message, 2)[0];
+        return $cause instanceof ApplicationFailure ? $cause->getOriginalMessage() : $e->getMessage();
     }
 }

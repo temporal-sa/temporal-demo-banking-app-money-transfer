@@ -19,6 +19,7 @@ final class RoadRunnerLauncher implements BugWorkerLauncher
      * @param array<string, string> $env extra environment variables for each Worker
      * @param ?BugWorkerPidFile $pidFile where to record each Worker's process ID, so a later run can stop leftovers
      * @param ?string $rpcDir where each Worker's RPC socket goes; null leaves RPC to the config
+     * @param ?string $logPath a file each Worker appends its log to; null for this process's STDERR
      */
     public function __construct(
         private readonly array $command,
@@ -26,7 +27,27 @@ final class RoadRunnerLauncher implements BugWorkerLauncher
         private readonly array $env = [],
         private readonly ?BugWorkerPidFile $pidFile = null,
         private readonly ?string $rpcDir = null,
+        private readonly ?string $logPath = null,
     ) {}
+
+    /**
+     * The output of the RoadRunner process that runs this script as a
+     * service, as a path, for the Workers' logs. Null where there is no
+     * /proc (macOS): the Workers then write to this script's STDERR.
+     *
+     * RoadRunner reads a service's output through a pipe. When the service
+     * dies, RoadRunner waits until every process that holds that pipe has
+     * closed it, or until timeout_stop_sec, before it starts the service
+     * again. A Worker that writes to this script's STDERR holds that pipe, so
+     * if this script is killed, the restart that stops the Worker would come
+     * timeout_stop_sec late. Writing to RoadRunner's own output instead (the
+     * container log in Docker) avoids that.
+     */
+    public static function parentLogPath(): ?string
+    {
+        $path = '/proc/' . \posix_getppid() . '/fd/2';
+        return @\readlink($path) === false ? null : $path;
+    }
 
     public function start(string $taskQueue, string $version, string $identity): BugWorkerProcess
     {
@@ -56,11 +77,18 @@ final class RoadRunnerLauncher implements BugWorkerLauncher
             $command = [...$command, '-o', "rpc.listen=unix://{$socket}"];
         }
 
-        // RoadRunner's log goes to this process's STDERR. Nothing goes to
-        // STDOUT, which RoadRunner may be reading.
+        // RoadRunner's log goes to $logPath (see parentLogPath()), or else to
+        // this process's STDERR. Nothing goes to STDOUT, which RoadRunner may
+        // be reading. PHP can't open a /proc/<pid>/fd path, so a shell opens it
+        // and then runs RoadRunner in its place, in the same process.
+        $output = \STDERR;
+        if ($this->logPath !== null) {
+            $command = ['/bin/sh', '-c', 'exec "$@" >>"$0" 2>&1', $this->logPath, ...$command];
+            $output = ['file', '/dev/null', 'w'];
+        }
         $process = \proc_open(
             $command,
-            [0 => ['file', '/dev/null', 'r'], 1 => \STDERR, 2 => \STDERR],
+            [0 => ['file', '/dev/null', 'r'], 1 => $output, 2 => $output],
             $pipes,
             $this->workingDir,
             $env,

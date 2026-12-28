@@ -1,7 +1,9 @@
 version: "3"
 
 # The main Worker: every scenario but Bug in Workflow, on the shared queue.
-# Start it with `rr serve -c .rr.yaml` in this folder.
+# Start it with `php serve.php` in this folder. That runs `rr serve -c .rr.yaml`
+# and adds the TLS settings for Temporal Cloud when TEMPORAL_API_KEY or a client
+# certificate is set. For a local dev server, `rr serve -c .rr.yaml` is enough.
 
 rpc:
   listen: tcp://127.0.0.1:6001

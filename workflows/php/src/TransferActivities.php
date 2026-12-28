@@ -133,7 +133,9 @@ class TransferActivities implements TransferActivitiesInterface
     {
         $id = (string) Activity::getInfo()->workflowExecution?->getID();
         if ($id === '') {
-            throw new ApplicationFailure('These Activities run only from a transfer Workflow', 'NoWorkflow', true);
+            throw Failures::plain(
+                new ApplicationFailure('These Activities run only from a transfer Workflow', 'NoWorkflow', true),
+            );
         }
         return $id;
     }
@@ -161,9 +163,9 @@ class TransferActivities implements TransferActivitiesInterface
     {
         if (!$e->retryable()) {
             $this->backend->emit($id, $step, 'failed', error: $e->getMessage());
-            return new ApplicationFailure($e->getMessage(), 'BankRejected', true);
+            return Failures::plain(new ApplicationFailure($e->getMessage(), 'BankRejected', true));
         }
         $this->backend->emit($id, $step, 'retrying', $attempt, self::EVENT_MAX_ATTEMPTS, $e->getMessage());
-        return new ApplicationFailure($e->getMessage(), 'BankUnavailable', false);
+        return Failures::plain(new ApplicationFailure($e->getMessage(), 'BankUnavailable', false));
     }
 }

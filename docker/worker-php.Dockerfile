@@ -45,14 +45,16 @@ RUN composer dump-autoload && vendor/bin/phpunit
 FROM base
 # Only what the Worker runs: no tests or saved histories.
 COPY --from=vendor /app/vendor/ vendor/
-COPY workflows/php/.rr.yaml workflows/php/.rr.bug.yaml workflows/php/worker.php workflows/php/bug_workers.php ./
+COPY workflows/php/.rr.yaml workflows/php/.rr.bug.yaml workflows/php/serve.php workflows/php/worker.php \
+    workflows/php/bug_workers.php ./
 COPY workflows/php/src/ src/
 
 # A numeric UID lets Kubernetes' runAsNonRoot check it without a lookup.
 RUN adduser -D -H -u 10001 worker
 USER 10001
 
-# RoadRunner runs directly, so it gets SIGTERM from `docker stop`. It stops the
-# main Worker and bug_workers.php, which stops the Bug in Workflow Workers.
-# BANKING_BACKEND_URL is set in docker-compose.yml
-CMD ["rr", "serve", "-c", ".rr.yaml"]
+# serve.php adds the TLS settings for Temporal Cloud, then RoadRunner replaces
+# it in the same process, so RoadRunner gets SIGTERM from `docker stop`. It
+# stops the main Worker and bug_workers.php, which stops the Bug in Workflow
+# Workers. BANKING_BACKEND_URL is set in docker-compose.yml
+CMD ["php", "serve.php"]

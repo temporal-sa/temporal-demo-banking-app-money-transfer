@@ -9,7 +9,9 @@ use Banking\BankClient;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 use Psr\Log\NullLogger;
+use Temporal\DataConverter\DataConverter;
 use Temporal\Exception\Failure\ApplicationFailure;
+use Temporal\Exception\Failure\FailureConverter;
 
 /** Activity and bank client tests against a fake API and bank. */
 final class ActivitiesTest extends TestCase
@@ -123,6 +125,11 @@ final class ActivitiesTest extends TestCase
         self::assertTrue($failure->isNonRetryable());
         self::assertSame('BankRejected', $failure->getType());
         self::assertSame('Account is invalid', $failure->getOriginalMessage());
+        // What Temporal receives: the bank's words only.
+        self::assertSame(
+            'Account is invalid',
+            FailureConverter::mapExceptionToFailure($failure, DataConverter::createDefault())->getMessage(),
+        );
     }
 
     public function testFailsByTheStatusWhenTheReplyIsntJson(): void

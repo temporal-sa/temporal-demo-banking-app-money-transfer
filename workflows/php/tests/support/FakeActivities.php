@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace Banking\Tests;
 
+use Banking\Failures;
 use Banking\TransferActivitiesInterface;
 use Temporal\Activity;
 use Temporal\Exception\Failure\ApplicationFailure;
@@ -41,7 +42,8 @@ final class FakeActivities implements TransferActivitiesInterface
             }
         }
         if ($request['account'] === self::INVALID_ACCOUNT) {
-            throw new ApplicationFailure('Account is invalid', 'BankRejected', true);
+            // As TransferActivities does, so the Workflow gets the bank's words.
+            throw Failures::plain(new ApplicationFailure('Account is invalid', 'BankRejected', true));
         }
         return ['confirmationId' => 'CONF-D'];
     }

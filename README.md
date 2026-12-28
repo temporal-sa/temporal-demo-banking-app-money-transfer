@@ -75,7 +75,7 @@ Every Worker has the same two Workflow Types. `AccountTransferWorkflow` runs fiv
 
 The server starts Workflows and sends Signals by name, so it works with any of them. They share the `MoneyTransfer` Task Queue, the `approveTransfer` and `denyTransfer` Signals, the `Step` Search Attribute, the step events and the codec format, so `ENCRYPT=1` works with every language and one codec server decrypts them all. Run one Worker at a time: they poll the same queue and their Activity names differ, so a second language would pick up tasks it can't run.
 
-With `CLOUD_ENV`, the Workers read the same address, Namespace, API key and certificate settings, but only the Python Worker has been run against Temporal Cloud. The PHP Worker can't connect yet: RoadRunner takes its TLS settings from `.rr.yaml`, which doesn't set them.
+With `CLOUD_ENV`, the Workers read the same address, Namespace, API key and certificate settings, but only the Python Worker has been run against Temporal Cloud. The PHP Worker starts with `php serve.php`, which adds RoadRunner's TLS settings when an API key or client certificate is set; run it that way, not with `rr serve -c .rr.yaml`, to connect to Temporal Cloud from your IDE.
 
 The catalog runs the Go Worker. The AWS Lambda image below is Python only.
 

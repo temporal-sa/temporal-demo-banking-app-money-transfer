@@ -12,6 +12,7 @@ use Banking\BugWorkerManager;
 use Banking\BugWorkerPidFile;
 use Banking\RoadRunnerLauncher;
 use Banking\StderrLogger;
+use Banking\TemporalConnection;
 
 require __DIR__ . '/vendor/autoload.php';
 
@@ -27,10 +28,15 @@ if ($leftovers !== []) {
 $manager = new BugWorkerManager(
     new BackendClient(\getenv('BANKING_BACKEND_URL') ?: ''),
     new RoadRunnerLauncher(
-        [\getenv('BANKING_RR_BINARY') ?: 'rr', 'serve', '-c', '.rr.bug.yaml'],
+        // With the same TLS settings as the main Worker (see serve.php).
+        [
+            \getenv('BANKING_RR_BINARY') ?: 'rr', 'serve', '-c', '.rr.bug.yaml',
+            ...TemporalConnection::fromEnvironment()->roadRunnerOptions(),
+        ],
         __DIR__,
         pidFile: $pidFile,
         rpcDir: \sys_get_temp_dir(),
+        logPath: RoadRunnerLauncher::parentLogPath(),
     ),
 );
 
