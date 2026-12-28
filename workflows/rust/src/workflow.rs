@@ -11,9 +11,7 @@ use temporalio_sdk::{
 
 use crate::{
     activities::Activities,
-    types::{
-        BankRequest, TransferInput, TransferResult, activity_options, new_idempotency_key, set_step,
-    },
+    types::{BankRequest, TransferInput, TransferResult, activity, new_idempotency_key, set_step},
 };
 
 const APPROVAL_LIMIT: f64 = 1_000.0;
@@ -23,6 +21,7 @@ const APPROVAL_SECONDS: u64 = 30;
 #[workflow]
 #[derive(Default)]
 pub struct AccountTransferWorkflow {
+    // A bank employee's decision, set by the Signals below
     decided: bool,
     approved: bool,
 }
@@ -38,18 +37,12 @@ impl AccountTransferWorkflow {
 
         // Validate
         set_step(ctx, "Validate");
-        ctx.execute_activity(Activities::validate, input.clone(), activity_options())
-            .await?;
+        activity(ctx, Activities::validate, input.clone()).await?;
 
         // Large transfers wait for a bank employee's approval, before any money moves
         if input.amount > APPROVAL_LIMIT {
             set_step(ctx, "Approval");
-            ctx.execute_activity(
-                Activities::register_approval,
-                input.clone(),
-                activity_options(),
-            )
-            .await?;
+            activity(ctx, Activities::register_approval, input.clone()).await?;
             let decided = select! {
                 result = ctx.wait_condition(|s| s.decided) => { result?; true }
                 timer = ctx.timer(Duration::from_secs(APPROVAL_SECONDS)) => match timer {
@@ -60,8 +53,7 @@ impl AccountTransferWorkflow {
                 },
             };
             if !decided {
-                ctx.execute_activity(Activities::remove_approval, (), activity_options())
-                    .await?;
+                activity(ctx, Activities::remove_approval, ()).await?;
                 return Err(failure(
                     format!("Approval not received within {APPROVAL_SECONDS} seconds"),
                     "ApprovalTimeout",
@@ -77,38 +69,18 @@ impl AccountTransferWorkflow {
 
         // Withdraw
         set_step(ctx, "Withdraw");
-        let withdrawal = ctx
-            .execute_activity(
-                Activities::withdraw,
-                BankRequest {
-                    account: input.from_account.clone(),
-                    amount: input.amount,
-                    idempotency_key: idempotency_key.clone(),
-                },
-                activity_options(),
-            )
-            .await?;
+        let request = BankRequest::withdrawal(&input, &idempotency_key);
+        let withdrawal = activity(ctx, Activities::withdraw, request).await?;
 
         // Deposit, and undo the withdrawal if it fails for good
         set_step(ctx, "Deposit");
-        let deposit = match ctx
-            .execute_activity(
-                Activities::deposit,
-                BankRequest {
-                    account: input.to_account.clone(),
-                    amount: input.amount,
-                    idempotency_key,
-                },
-                activity_options(),
-            )
-            .await
-        {
+        let request = BankRequest::deposit(&input, &idempotency_key);
+        let deposit = match activity(ctx, Activities::deposit, request).await {
             Ok(deposit) => deposit,
             // A cancelled transfer ends Canceled, without the undo.
             Err(error @ ActivityExecutionError::Cancelled(_)) => return Err(error.into()),
             Err(error) => {
-                ctx.execute_activity(Activities::undo_withdraw, withdrawal, activity_options())
-                    .await?;
+                activity(ctx, Activities::undo_withdraw, withdrawal).await?;
                 return Err(failure(reason(&error), "DepositFailed"));
             }
         };
@@ -119,12 +91,7 @@ impl AccountTransferWorkflow {
             deposit_id: deposit.confirmation_id,
         };
         set_step(ctx, "Send notification");
-        ctx.execute_activity(
-            Activities::send_notification,
-            result.clone(),
-            activity_options(),
-        )
-        .await?;
+        activity(ctx, Activities::send_notification, result.clone()).await?;
         Ok(result)
     }
 

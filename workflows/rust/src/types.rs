@@ -4,8 +4,8 @@
 use std::time::Duration;
 
 use serde::{Deserialize, Serialize};
-use temporalio_common::search_attributes::SearchAttributeKey;
-use temporalio_sdk::{ActivityOptions, WorkflowContext};
+use temporalio_common::{ActivityDefinition, search_attributes::SearchAttributeKey};
+use temporalio_sdk::{ActivityExecutionError, ActivityOptions, WorkflowContext};
 
 /// Used when TEMPORAL_TASK_QUEUE is not set.
 pub const TASK_QUEUE: &str = "MoneyTransfer";
@@ -14,10 +14,17 @@ pub const TASK_QUEUE: &str = "MoneyTransfer";
 /// them. Every Worker stops at once, so this fits in Docker's 10 s grace period.
 pub const STOP_TIMEOUT: Duration = Duration::from_secs(5);
 
-// This demo uses Temporal's default Retry Policy. To adjust retries, set a RetryPolicy.
-// See https://docs.temporal.io/encyclopedia/retry-policies
-pub fn activity_options() -> ActivityOptions {
-    ActivityOptions::start_to_close_timeout(Duration::from_secs(5))
+/// Runs an Activity with the options every Activity in this demo uses.
+#[allow(clippy::result_large_err, reason = "the SDK's own error type")]
+pub fn activity<W, A: ActivityDefinition>(
+    ctx: &WorkflowContext<W>,
+    activity: A,
+    input: impl Into<A::Input>,
+) -> impl Future<Output = Result<A::Output, ActivityExecutionError>> {
+    // This demo uses Temporal's default Retry Policy. To adjust retries, set a RetryPolicy.
+    // See https://docs.temporal.io/encyclopedia/retry-policies
+    let options = ActivityOptions::start_to_close_timeout(Duration::from_secs(5));
+    ctx.execute_activity(activity, input, options)
 }
 
 const STEP: SearchAttributeKey<String> = SearchAttributeKey::keyword("Step");
@@ -51,6 +58,26 @@ pub struct BankRequest {
     pub account: String,
     pub amount: f64,
     pub idempotency_key: String,
+}
+
+impl BankRequest {
+    /// The withdraw from the sender's account.
+    pub fn withdrawal(input: &TransferInput, idempotency_key: &str) -> Self {
+        Self::new(&input.from_account, input.amount, idempotency_key)
+    }
+
+    /// The deposit into the recipient's account.
+    pub fn deposit(input: &TransferInput, idempotency_key: &str) -> Self {
+        Self::new(&input.to_account, input.amount, idempotency_key)
+    }
+
+    fn new(account: &str, amount: f64, idempotency_key: &str) -> Self {
+        Self {
+            account: account.to_string(),
+            amount,
+            idempotency_key: idempotency_key.to_string(),
+        }
+    }
 }
 
 /// The bank's record of a withdraw, deposit or undo.

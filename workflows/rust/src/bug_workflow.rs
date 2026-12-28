@@ -6,7 +6,7 @@ use temporalio_sdk::{WorkflowContext, WorkflowResult};
 
 use crate::{
     activities::Activities,
-    types::{BankRequest, TransferInput, TransferResult, activity_options, new_idempotency_key},
+    types::{BankRequest, TransferInput, TransferResult, activity, new_idempotency_key},
 };
 
 /// The Workflow Type of the Bug in Workflow scenario. Both versions below
@@ -33,19 +33,9 @@ impl AccountTransferWorkflowRecoverableFailure {
     ) -> WorkflowResult<TransferResult> {
         let idempotency_key = new_idempotency_key(ctx);
 
-        ctx.execute_activity(Activities::validate, input.clone(), activity_options())
-            .await?;
-        let withdrawal = ctx
-            .execute_activity(
-                Activities::withdraw,
-                BankRequest {
-                    account: input.from_account.clone(),
-                    amount: input.amount,
-                    idempotency_key: idempotency_key.clone(),
-                },
-                activity_options(),
-            )
-            .await?;
+        activity(ctx, Activities::validate, input.clone()).await?;
+        let request = BankRequest::withdrawal(&input, &idempotency_key);
+        let withdrawal = activity(ctx, Activities::withdraw, request).await?;
 
         // A panic fails the Workflow Task, not the Workflow, so the transfer stays
         // Running and Temporal retries the task until the code is fixed.
@@ -53,27 +43,13 @@ impl AccountTransferWorkflowRecoverableFailure {
             panic!("Simulated bug - fix me!");
         }
 
-        let deposit = ctx
-            .execute_activity(
-                Activities::deposit,
-                BankRequest {
-                    account: input.to_account.clone(),
-                    amount: input.amount,
-                    idempotency_key,
-                },
-                activity_options(),
-            )
-            .await?;
+        let request = BankRequest::deposit(&input, &idempotency_key);
+        let deposit = activity(ctx, Activities::deposit, request).await?;
         let result = TransferResult {
             withdrawal_id: withdrawal.confirmation_id,
             deposit_id: deposit.confirmation_id,
         };
-        ctx.execute_activity(
-            Activities::send_notification,
-            result.clone(),
-            activity_options(),
-        )
-        .await?;
+        activity(ctx, Activities::send_notification, result.clone()).await?;
         Ok(result)
     }
 }
@@ -95,41 +71,17 @@ impl AccountTransferWorkflowRecoverableFailureFixed {
     ) -> WorkflowResult<TransferResult> {
         let idempotency_key = new_idempotency_key(ctx);
 
-        ctx.execute_activity(Activities::validate, input.clone(), activity_options())
-            .await?;
-        let withdrawal = ctx
-            .execute_activity(
-                Activities::withdraw,
-                BankRequest {
-                    account: input.from_account.clone(),
-                    amount: input.amount,
-                    idempotency_key: idempotency_key.clone(),
-                },
-                activity_options(),
-            )
-            .await?;
+        activity(ctx, Activities::validate, input.clone()).await?;
+        let request = BankRequest::withdrawal(&input, &idempotency_key);
+        let withdrawal = activity(ctx, Activities::withdraw, request).await?;
 
-        let deposit = ctx
-            .execute_activity(
-                Activities::deposit,
-                BankRequest {
-                    account: input.to_account.clone(),
-                    amount: input.amount,
-                    idempotency_key,
-                },
-                activity_options(),
-            )
-            .await?;
+        let request = BankRequest::deposit(&input, &idempotency_key);
+        let deposit = activity(ctx, Activities::deposit, request).await?;
         let result = TransferResult {
             withdrawal_id: withdrawal.confirmation_id,
             deposit_id: deposit.confirmation_id,
         };
-        ctx.execute_activity(
-            Activities::send_notification,
-            result.clone(),
-            activity_options(),
-        )
-        .await?;
+        activity(ctx, Activities::send_notification, result.clone()).await?;
         Ok(result)
     }
 }
