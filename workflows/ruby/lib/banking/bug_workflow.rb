@@ -36,7 +36,8 @@ module Banking
       raise 'Simulated bug - fix me!' if SIMULATE_BUG
 
       deposit = activity(Activities::Deposit, BankRequest.deposit(input, idempotency_key))
-      result = { 'withdrawalId' => withdrawal['confirmationId'], 'depositId' => deposit['confirmationId'] }
+      result = { 'withdrawalId' => withdrawal['confirmationId'],
+                 'depositId' => deposit['confirmationId'] }
       activity(Activities::SendNotification, result)
       result
     end
@@ -60,7 +61,8 @@ module Banking
       withdrawal = activity(Activities::Withdraw, BankRequest.withdrawal(input, idempotency_key))
 
       deposit = activity(Activities::Deposit, BankRequest.deposit(input, idempotency_key))
-      result = { 'withdrawalId' => withdrawal['confirmationId'], 'depositId' => deposit['confirmationId'] }
+      result = { 'withdrawalId' => withdrawal['confirmationId'],
+                 'depositId' => deposit['confirmationId'] }
       activity(Activities::SendNotification, result)
       result
     end

@@ -82,7 +82,8 @@ module Banking
       end
 
       # Send notification
-      result = { 'withdrawalId' => withdrawal['confirmationId'], 'depositId' => deposit['confirmationId'] }
+      result = { 'withdrawalId' => withdrawal['confirmationId'],
+                 'depositId' => deposit['confirmationId'] }
       set_step('Send notification')
       activity(Activities::SendNotification, result)
       result
