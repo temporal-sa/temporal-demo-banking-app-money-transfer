@@ -28,7 +28,9 @@ var stepAttribute = temporal.NewSearchAttributeKeyKeyword("Step")
 
 // AccountTransferWorkflow moves money from one account to another. Every
 // scenario but Bug in Workflow runs it: the bank decides whether a step fails.
-func AccountTransferWorkflow(ctx workflow.Context, input TransferInput) (TransferResult, error) {
+func AccountTransferWorkflow(
+	ctx workflow.Context, input TransferInput,
+) (TransferResult, error) {
 	ctx = workflow.WithActivityOptions(ctx, activityOptions)
 	var a *Activities
 
@@ -63,10 +65,12 @@ func AccountTransferWorkflow(ctx workflow.Context, input TransferInput) (Transfe
 		if err := setStep(ctx, "Approval"); err != nil {
 			return TransferResult{}, err
 		}
-		if err := workflow.ExecuteActivity(ctx, a.RegisterApproval, input).Get(ctx, nil); err != nil {
+		registered := workflow.ExecuteActivity(ctx, a.RegisterApproval, input)
+		if err := registered.Get(ctx, nil); err != nil {
 			return TransferResult{}, err
 		}
-		ok, err := workflow.AwaitWithTimeout(ctx, approvalSeconds*time.Second, func() bool { return decided })
+		ok, err := workflow.AwaitWithTimeout(ctx, approvalSeconds*time.Second,
+			func() bool { return decided })
 		if err != nil {
 			return TransferResult{}, err
 		}
@@ -75,7 +79,8 @@ func AccountTransferWorkflow(ctx workflow.Context, input TransferInput) (Transfe
 				return TransferResult{}, err
 			}
 			return TransferResult{}, temporal.NewNonRetryableApplicationError(
-				fmt.Sprintf("Approval not received within %d seconds", approvalSeconds), "ApprovalTimeout", nil)
+				fmt.Sprintf("Approval not received within %d seconds", approvalSeconds),
+				"ApprovalTimeout", nil)
 		}
 		if !approved {
 			return TransferResult{}, temporal.NewNonRetryableApplicationError(
@@ -89,7 +94,7 @@ func AccountTransferWorkflow(ctx workflow.Context, input TransferInput) (Transfe
 	}
 	var withdrawal BankConfirmation
 	if err := workflow.ExecuteActivity(ctx, a.Withdraw,
-		BankRequest{Account: input.FromAccount, Amount: input.Amount, IdempotencyKey: idempotencyKey},
+		withdrawRequest(input, idempotencyKey),
 	).Get(ctx, &withdrawal); err != nil {
 		return TransferResult{}, err
 	}
@@ -100,23 +105,37 @@ func AccountTransferWorkflow(ctx workflow.Context, input TransferInput) (Transfe
 	}
 	var deposit BankConfirmation
 	if err := workflow.ExecuteActivity(ctx, a.Deposit,
-		BankRequest{Account: input.ToAccount, Amount: input.Amount, IdempotencyKey: idempotencyKey},
+		depositRequest(input, idempotencyKey),
 	).Get(ctx, &deposit); err != nil {
-		if err := workflow.ExecuteActivity(ctx, a.UndoWithdraw, withdrawal).Get(ctx, nil); err != nil {
+		undo := workflow.ExecuteActivity(ctx, a.UndoWithdraw, withdrawal)
+		if err := undo.Get(ctx, nil); err != nil {
 			return TransferResult{}, err
 		}
-		return TransferResult{}, temporal.NewNonRetryableApplicationError(reason(err), "DepositFailed", nil)
+		return TransferResult{}, temporal.NewNonRetryableApplicationError(
+			reason(err), "DepositFailed", nil)
 	}
 
 	// Send notification
-	result := TransferResult{WithdrawalID: withdrawal.ConfirmationID, DepositID: deposit.ConfirmationID}
+	result := TransferResult{WithdrawalID: withdrawal.ConfirmationID,
+		DepositID: deposit.ConfirmationID}
 	if err := setStep(ctx, "Send notification"); err != nil {
 		return TransferResult{}, err
 	}
-	if err := workflow.ExecuteActivity(ctx, a.SendNotification, result).Get(ctx, nil); err != nil {
+	notification := workflow.ExecuteActivity(ctx, a.SendNotification, result)
+	if err := notification.Get(ctx, nil); err != nil {
 		return TransferResult{}, err
 	}
 	return result, nil
+}
+
+// withdrawRequest is the bank request that takes the money from the sender.
+func withdrawRequest(input TransferInput, idempotencyKey string) BankRequest {
+	return BankRequest{Account: input.FromAccount, Amount: input.Amount, IdempotencyKey: idempotencyKey}
+}
+
+// depositRequest is the bank request that pays the money to the recipient.
+func depositRequest(input TransferInput, idempotencyKey string) BankRequest {
+	return BankRequest{Account: input.ToAccount, Amount: input.Amount, IdempotencyKey: idempotencyKey}
 }
 
 // setStep records the step in the Step Search Attribute, so it can be

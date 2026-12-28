@@ -16,7 +16,9 @@ const simulateBug = true
 // Workflow code, with the bug. Version 2,
 // AccountTransferWorkflowRecoverableFailureFixed, is the fix that "Deploy
 // code fix" runs.
-func AccountTransferWorkflowRecoverableFailure(ctx workflow.Context, input TransferInput) (TransferResult, error) {
+func AccountTransferWorkflowRecoverableFailure(
+	ctx workflow.Context, input TransferInput,
+) (TransferResult, error) {
 	ctx = workflow.WithActivityOptions(ctx, activityOptions)
 	var a *Activities
 
@@ -30,7 +32,7 @@ func AccountTransferWorkflowRecoverableFailure(ctx workflow.Context, input Trans
 	}
 	var withdrawal BankConfirmation
 	if err := workflow.ExecuteActivity(ctx, a.Withdraw,
-		BankRequest{Account: input.FromAccount, Amount: input.Amount, IdempotencyKey: idempotencyKey},
+		withdrawRequest(input, idempotencyKey),
 	).Get(ctx, &withdrawal); err != nil {
 		return TransferResult{}, err
 	}
@@ -43,12 +45,14 @@ func AccountTransferWorkflowRecoverableFailure(ctx workflow.Context, input Trans
 
 	var deposit BankConfirmation
 	if err := workflow.ExecuteActivity(ctx, a.Deposit,
-		BankRequest{Account: input.ToAccount, Amount: input.Amount, IdempotencyKey: idempotencyKey},
+		depositRequest(input, idempotencyKey),
 	).Get(ctx, &deposit); err != nil {
 		return TransferResult{}, err
 	}
-	result := TransferResult{WithdrawalID: withdrawal.ConfirmationID, DepositID: deposit.ConfirmationID}
-	if err := workflow.ExecuteActivity(ctx, a.SendNotification, result).Get(ctx, nil); err != nil {
+	result := TransferResult{WithdrawalID: withdrawal.ConfirmationID,
+		DepositID: deposit.ConfirmationID}
+	notification := workflow.ExecuteActivity(ctx, a.SendNotification, result)
+	if err := notification.Get(ctx, nil); err != nil {
 		return TransferResult{}, err
 	}
 	return result, nil
@@ -59,7 +63,9 @@ func AccountTransferWorkflowRecoverableFailure(ctx workflow.Context, input Trans
 // runs it in a new Worker on the stuck transfer's Task Queue. The new Worker
 // replays the transfer's history (validate, withdraw), which matches this
 // code, and carries on with the deposit.
-func AccountTransferWorkflowRecoverableFailureFixed(ctx workflow.Context, input TransferInput) (TransferResult, error) {
+func AccountTransferWorkflowRecoverableFailureFixed(
+	ctx workflow.Context, input TransferInput,
+) (TransferResult, error) {
 	ctx = workflow.WithActivityOptions(ctx, activityOptions)
 	var a *Activities
 
@@ -73,19 +79,21 @@ func AccountTransferWorkflowRecoverableFailureFixed(ctx workflow.Context, input 
 	}
 	var withdrawal BankConfirmation
 	if err := workflow.ExecuteActivity(ctx, a.Withdraw,
-		BankRequest{Account: input.FromAccount, Amount: input.Amount, IdempotencyKey: idempotencyKey},
+		withdrawRequest(input, idempotencyKey),
 	).Get(ctx, &withdrawal); err != nil {
 		return TransferResult{}, err
 	}
 
 	var deposit BankConfirmation
 	if err := workflow.ExecuteActivity(ctx, a.Deposit,
-		BankRequest{Account: input.ToAccount, Amount: input.Amount, IdempotencyKey: idempotencyKey},
+		depositRequest(input, idempotencyKey),
 	).Get(ctx, &deposit); err != nil {
 		return TransferResult{}, err
 	}
-	result := TransferResult{WithdrawalID: withdrawal.ConfirmationID, DepositID: deposit.ConfirmationID}
-	if err := workflow.ExecuteActivity(ctx, a.SendNotification, result).Get(ctx, nil); err != nil {
+	result := TransferResult{WithdrawalID: withdrawal.ConfirmationID,
+		DepositID: deposit.ConfirmationID}
+	notification := workflow.ExecuteActivity(ctx, a.SendNotification, result)
+	if err := notification.Get(ctx, nil); err != nil {
 		return TransferResult{}, err
 	}
 	return result, nil
