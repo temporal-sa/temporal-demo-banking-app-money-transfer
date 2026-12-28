@@ -20,10 +20,12 @@ public record BankRequest(
     [property: JsonPropertyName("idempotencyKey")] string IdempotencyKey)
 {
     /// <summary>The withdrawal from the sender's account.</summary>
-    public static BankRequest From(TransferInput input, string key) => new(input.FromAccount, input.Amount, key);
+    public static BankRequest From(TransferInput input, string key) =>
+        new(input.FromAccount, input.Amount, key);
 
     /// <summary>The deposit into the receiver's account.</summary>
-    public static BankRequest To(TransferInput input, string key) => new(input.ToAccount, input.Amount, key);
+    public static BankRequest To(TransferInput input, string key) =>
+        new(input.ToAccount, input.Amount, key);
 }
 
 /// <summary>The bank's record of a withdraw, deposit or undo.</summary>
@@ -48,13 +50,14 @@ public static class Transfer
 
     // This demo uses Temporal's default Retry Policy. To adjust retries, set a RetryPolicy.
     // See https://docs.temporal.io/encyclopedia/retry-policies
-    public static ActivityOptions ActivityOptions => new() { StartToCloseTimeout = TimeSpan.FromSeconds(5) };
+    public static ActivityOptions ActivityOptions =>
+        new() { StartToCloseTimeout = TimeSpan.FromSeconds(5) };
 
-    /// <summary>Runs an Activity from a Workflow with the options above.</summary>
+    /// <summary>Runs an Activity from a Workflow, with the options above.</summary>
     public static Task Run(Expression<Func<TransferActivities, Task>> call) =>
         Workflow.ExecuteActivityAsync(call, ActivityOptions);
 
-    /// <summary>Runs an Activity that returns a value from a Workflow with the options above.</summary>
+    /// <summary>Runs an Activity that returns a value, with the options above.</summary>
     public static Task<T> Run<T>(Expression<Func<TransferActivities, Task<T>>> call) =>
         Workflow.ExecuteActivityAsync(call, ActivityOptions);
 }

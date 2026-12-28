@@ -14,6 +14,7 @@ public class AccountTransferWorkflow
 {
     private const double ApprovalLimit = 1_000;
     private const int ApprovalSeconds = 30;
+    private static readonly TimeSpan ApprovalWait = TimeSpan.FromSeconds(ApprovalSeconds);
 
     private static readonly SearchAttributeKey<string> Step = SearchAttributeKey.CreateKeyword("Step");
 
@@ -30,7 +31,7 @@ public class AccountTransferWorkflow
     [WorkflowRun]
     public async Task<TransferResult> RunAsync(TransferInput input)
     {
-        var idempotencyKey = Workflow.NewGuid().ToString();
+        var key = Workflow.NewGuid().ToString(); // the bank's idempotency key
 
         // Validate
         SetStep("Validate");
@@ -41,34 +42,37 @@ public class AccountTransferWorkflow
         {
             SetStep("Approval");
             await Run(a => a.RegisterApprovalAsync(input));
-            if (!await Workflow.WaitConditionAsync(() => decided, TimeSpan.FromSeconds(ApprovalSeconds)))
+            if (!await Workflow.WaitConditionAsync(() => decided, ApprovalWait))
             {
                 await Run(a => a.RemoveApprovalAsync());
                 throw new ApplicationFailureException(
-                    $"Approval not received within {ApprovalSeconds} seconds", "ApprovalTimeout", nonRetryable: true);
+                    $"Approval not received within {ApprovalSeconds} seconds",
+                    "ApprovalTimeout", nonRetryable: true);
             }
             if (!approved)
             {
                 throw new ApplicationFailureException(
-                    "Transfer denied by a bank employee", "ApprovalDenied", nonRetryable: true);
+                    "Transfer denied by a bank employee",
+                    "ApprovalDenied", nonRetryable: true);
             }
         }
 
         // Withdraw
         SetStep("Withdraw");
-        var withdrawal = await Run(a => a.WithdrawAsync(BankRequest.From(input, idempotencyKey)));
+        var withdrawal = await Run(a => a.WithdrawAsync(BankRequest.From(input, key)));
 
         // Deposit, and undo the withdrawal if it fails for good
         SetStep("Deposit");
         BankConfirmation deposit;
         try
         {
-            deposit = await Run(a => a.DepositAsync(BankRequest.To(input, idempotencyKey)));
+            deposit = await Run(a => a.DepositAsync(BankRequest.To(input, key)));
         }
         catch (ActivityFailureException e) when (!TemporalException.IsCanceledException(e))
         {
             await Run(a => a.UndoWithdrawAsync(withdrawal));
-            throw new ApplicationFailureException(Reason(e), "DepositFailed", nonRetryable: true);
+            throw new ApplicationFailureException(
+                Reason(e), "DepositFailed", nonRetryable: true);
         }
 
         // Send notification

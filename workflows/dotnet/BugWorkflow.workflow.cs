@@ -19,10 +19,10 @@ public class AccountTransferWorkflowRecoverableFailure
     [WorkflowRun]
     public async Task<TransferResult> RunAsync(TransferInput input)
     {
-        var idempotencyKey = Workflow.NewGuid().ToString();
+        var key = Workflow.NewGuid().ToString(); // the bank's idempotency key
 
         await Run(a => a.ValidateAsync(input));
-        var withdrawal = await Run(a => a.WithdrawAsync(BankRequest.From(input, idempotencyKey)));
+        var withdrawal = await Run(a => a.WithdrawAsync(BankRequest.From(input, key)));
 
         // An exception that isn't a Temporal failure fails the Workflow Task, not
         // the Workflow, so the transfer stays Running and Temporal retries the
@@ -32,7 +32,7 @@ public class AccountTransferWorkflowRecoverableFailure
             throw new InvalidOperationException("Simulated bug - fix me!");
         }
 
-        var deposit = await Run(a => a.DepositAsync(BankRequest.To(input, idempotencyKey)));
+        var deposit = await Run(a => a.DepositAsync(BankRequest.To(input, key)));
         var result = new TransferResult(withdrawal.ConfirmationId, deposit.ConfirmationId);
         await Run(a => a.SendNotificationAsync(result));
         return result;
@@ -51,12 +51,12 @@ public class AccountTransferWorkflowRecoverableFailureFixed
     [WorkflowRun]
     public async Task<TransferResult> RunAsync(TransferInput input)
     {
-        var idempotencyKey = Workflow.NewGuid().ToString();
+        var key = Workflow.NewGuid().ToString(); // the bank's idempotency key
 
         await Run(a => a.ValidateAsync(input));
-        var withdrawal = await Run(a => a.WithdrawAsync(BankRequest.From(input, idempotencyKey)));
+        var withdrawal = await Run(a => a.WithdrawAsync(BankRequest.From(input, key)));
 
-        var deposit = await Run(a => a.DepositAsync(BankRequest.To(input, idempotencyKey)));
+        var deposit = await Run(a => a.DepositAsync(BankRequest.To(input, key)));
         var result = new TransferResult(withdrawal.ConfirmationId, deposit.ConfirmationId);
         await Run(a => a.SendNotificationAsync(result));
         return result;
