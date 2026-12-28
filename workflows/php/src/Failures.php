@@ -18,6 +18,9 @@ final class Failures
      * UI and the other SDKs' Workers show just the message, so this builds the
      * failure that Temporal receives and puts the plain message in it. The
      * type and nonRetryable stay as they are.
+     *
+     * Don't pass details: they would be encoded with the default converter,
+     * not the Worker's (so not encrypted with ENCRYPT=1).
      */
     public static function plain(ApplicationFailure $e): ApplicationFailure
     {

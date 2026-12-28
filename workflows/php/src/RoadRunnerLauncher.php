@@ -42,11 +42,18 @@ final class RoadRunnerLauncher implements BugWorkerLauncher
      * if this script is killed, the restart that stops the Worker would come
      * timeout_stop_sec late. Writing to RoadRunner's own output instead (the
      * container log in Docker) avoids that.
+     *
+     * Also null when RoadRunner's output is a socket, as under systemd with
+     * journald: a socket can't be opened by its /proc path.
      */
     public static function parentLogPath(): ?string
     {
         $path = '/proc/' . \posix_getppid() . '/fd/2';
-        return @\readlink($path) === false ? null : $path;
+        $target = @\readlink($path);
+        if ($target === false || \str_starts_with($target, 'socket:')) {
+            return null;
+        }
+        return $path;
     }
 
     public function start(string $taskQueue, string $version, string $identity): BugWorkerProcess
@@ -80,15 +87,15 @@ final class RoadRunnerLauncher implements BugWorkerLauncher
         // RoadRunner's log goes to $logPath (see parentLogPath()), or else to
         // this process's STDERR. Nothing goes to STDOUT, which RoadRunner may
         // be reading. PHP can't open a /proc/<pid>/fd path, so a shell opens it
-        // and then runs RoadRunner in its place, in the same process.
-        $output = \STDERR;
+        // and then runs RoadRunner in its place, in the same process. The
+        // shell starts with this process's STDERR, so if it can't open
+        // $logPath or can't find RoadRunner, that error still shows.
         if ($this->logPath !== null) {
             $command = ['/bin/sh', '-c', 'exec "$@" >>"$0" 2>&1', $this->logPath, ...$command];
-            $output = ['file', '/dev/null', 'w'];
         }
         $process = \proc_open(
             $command,
-            [0 => ['file', '/dev/null', 'r'], 1 => $output, 2 => $output],
+            [0 => ['file', '/dev/null', 'r'], 1 => \STDERR, 2 => \STDERR],
             $pipes,
             $this->workingDir,
             $env,

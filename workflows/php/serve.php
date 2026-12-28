@@ -15,6 +15,16 @@ use Banking\TemporalConnection;
 
 require __DIR__ . '/vendor/autoload.php';
 
+// This script changes to its own folder before it starts RoadRunner, so make
+// relative certificate and key paths absolute first, while they still point
+// at the right files.
+foreach (['TEMPORAL_TLS_CLIENT_CERT_PATH', 'TEMPORAL_TLS_CLIENT_KEY_PATH'] as $name) {
+    $path = \trim((string) \getenv($name));
+    if ($path !== '' && \file_exists($path)) {
+        \putenv("{$name}=" . \realpath($path));
+    }
+}
+
 $connection = TemporalConnection::fromEnvironment();
 (new StderrLogger())->info('Connecting to Temporal with ' . $connection->describe());
 
@@ -27,6 +37,11 @@ if (!\str_contains($rr, '/')) {
             break;
         }
     }
+} elseif (\file_exists($rr)) {
+    // A path, maybe relative: make it absolute before the chdir below, also
+    // for bug_workers.php, which starts the same binary.
+    $rr = \realpath($rr);
+    \putenv("BANKING_RR_BINARY={$rr}");
 }
 
 \chdir(__DIR__);
