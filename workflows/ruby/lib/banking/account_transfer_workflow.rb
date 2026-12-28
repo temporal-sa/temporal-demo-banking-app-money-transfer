@@ -56,7 +56,8 @@ module Banking
         rescue Timeout::Error
           activity(Activities::RemoveApproval)
           raise ApplicationError.new(
-            "Approval not received within #{APPROVAL_SECONDS} seconds", type: 'ApprovalTimeout', non_retryable: true
+            "Approval not received within #{APPROVAL_SECONDS} seconds",
+            type: 'ApprovalTimeout', non_retryable: true
           )
         end
         unless @approved
