@@ -45,7 +45,7 @@ const SCENARIO_BOXES: Record<TransferScenario, { title: string; text: string }> 
   },
   human_in_the_loop: {
     title: 'Human-in-the-Loop',
-    text: "Transfers over $1,000 need a bank employee's approval. The Workflow waits up to 30 seconds for you to approve or deny. If nobody answers in time, the transfer fails and no money moves.",
+    text: "Transfers over $1,000 need a bank employee's approval. The Workflow waits up to 30 seconds for you to approve or deny. If you deny it, or nobody answers in time, the Workflow fails and no money moves.",
   },
   api_downtime: {
     title: 'API Downtime',
@@ -57,7 +57,7 @@ const SCENARIO_BOXES: Record<TransferScenario, { title: string; text: string }> 
   },
   invalid_account: {
     title: 'Invalid Account',
-    text: 'The transfer goes to an account the bank refuses. The withdrawal succeeds, then the deposit fails for good. The Workflow undoes the withdrawal, so the money goes back to the source account.',
+    text: 'This transfer is meant to fail. It goes to an account the bank refuses. The withdrawal succeeds, then the deposit fails for good. The Workflow undoes the withdrawal, so the money goes back to the source account. Then the Workflow fails and returns the bank\'s error, "Account is invalid", to the customer app.',
   },
 }
 
