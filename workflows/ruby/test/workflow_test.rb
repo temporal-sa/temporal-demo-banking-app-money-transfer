@@ -114,7 +114,8 @@ module Fakes
   end
 end
 
-# One time-skipping test server for every test in this file.
+# One time-skipping test server shared by the tests in this file. Tests that
+# stop it from skipping time start their own with TestServer.start.
 module TestServer
   def self.env
     @env ||= start.tap { |env| Minitest.after_run { env.shutdown } }
@@ -195,6 +196,22 @@ class WorkflowTest < Minitest::Test
 
     assert_equal 'ApprovalDenied', failure.type
     # No RemoveApproval: the transfer ended on the denial, not on the timeout.
+    assert_equal %w[Validate RegisterApproval], recorder.calls
+  end
+
+  def test_ends_canceled_when_cancelled_during_the_approval_wait
+    recorder = Recorder.new
+    with_worker(Fakes.all(recorder)) do |w|
+      handle = start(w, LARGE)
+      wait_for('the approval to be registered') { recorder.calls.include?('RegisterApproval') }
+      handle.cancel
+      error = assert_raises(Temporalio::Error::WorkflowFailedError) { handle.result }
+      # Canceled, not failed with ApprovalTimeout.
+      assert_kind_of Temporalio::Error::CanceledError, error.cause
+      assert_equal Temporalio::Client::WorkflowExecutionStatus::CANCELED, handle.describe.status
+    end
+
+    # No RemoveApproval: that runs only when the approval times out.
     assert_equal %w[Validate RegisterApproval], recorder.calls
   end
 
@@ -292,6 +309,10 @@ class WorkflowTest < Minitest::Test
 
   def test_bug_stops_the_transfer_after_the_withdrawal_and_the_fix_replays_it
     recorder = Recorder.new
+    # Its own test server: after a Workflow Task fails, the server can no
+    # longer skip time, and later tests that wait on a timer would wait in
+    # real time.
+    @own_env = TestServer.start
     history = with_worker(Fakes.all(recorder), workflow: Banking::AccountTransferWorkflowRecoverableFailure) do |w|
       handle = start(w, SMALL, type: Banking::BUG_WORKFLOW_TYPE)
       task_failed = lambda do
@@ -312,6 +333,8 @@ class WorkflowTest < Minitest::Test
     # carry on with the stuck transfer.
     Temporalio::Worker::WorkflowReplayer.new(workflows: [Banking::AccountTransferWorkflowRecoverableFailureFixed])
                                         .replay_workflow(history)
+  ensure
+    @own_env&.shutdown
   end
 
   def saved_history(name)

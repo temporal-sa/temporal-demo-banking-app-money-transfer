@@ -216,4 +216,39 @@ class ActivitiesTest < Minitest::Test
     assert_operator monotonic - started, :<, ACTIVITY_TIMEOUT
     refute failure.non_retryable, 'a hung server failed the withdrawal for good'
   end
+
+  def backend_for(url)
+    Banking::BackendClient.new(url, logger: Logger.new(nil)).tap { |b| @clients << b }
+  end
+
+  def test_bug_queues_reads_the_apis_list
+    api = server do |call|
+      if call.path == '/api/internal/bug-queues'
+        [200, '[{"task_queue":"MoneyTransfer-bug-a1","version":"v2","workflow_id":"x"}]']
+      else
+        [404, '{}']
+      end
+    end
+
+    assert_equal [Banking::BugQueue.new('MoneyTransfer-bug-a1', 'v2')], backend_for(api.url).bug_queues
+  end
+
+  def test_bug_queues_fails_on_an_error_status
+    api = server { [503, '{"detail":"restarting"}'] }
+
+    # An empty list here would make the manager stop every Worker.
+    assert_raises(RuntimeError) { backend_for(api.url).bug_queues }
+  end
+
+  def test_report_worker_posts_the_workers_state
+    api = server { [200, '{"ok":true}'] }
+
+    backend_for(api.url).report_worker('MoneyTransfer-bug-a1', 'worker-1', 'v2', 'started')
+
+    assert_equal 1, api.calls.size
+    call = api.calls.first
+    assert_equal %w[POST /api/internal/bug-workers], [call.method, call.path]
+    assert_equal({ 'task_queue' => 'MoneyTransfer-bug-a1', 'identity' => 'worker-1', 'version' => 'v2',
+                   'state' => 'started' }, JSON.parse(call.body))
+  end
 end
