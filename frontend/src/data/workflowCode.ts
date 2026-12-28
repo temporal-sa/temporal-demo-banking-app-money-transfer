@@ -875,6 +875,7 @@ const rustCode: CodeLine[] = [
   { text: "        timer = ctx.timer(Duration::from_secs(APPROVAL_SECONDS)) => match timer {", indent: 4, step: "approval_wait", fold: "approval" },
   { text: "          TimerResult::Fired => false,", indent: 5, step: "approval_wait", fold: "approval" },
   { text: "          // A cancelled transfer ends Canceled, not ApprovalTimeout.", indent: 5, isComment: true, fold: "approval" },
+  { text: "          // Safeguard only: in SDK 1.4.0 the wait above returns the cancellation first.", indent: 5, isComment: true, fold: "approval" },
   { text: "          TimerResult::Cancelled => return Err(WorkflowTermination::cancelled()),", indent: 5, step: "approval_wait", fold: "approval" },
   { text: "        },", indent: 4, step: "approval_wait", fold: "approval" },
   { text: "      };", indent: 3, step: "approval_wait", fold: "approval" },

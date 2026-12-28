@@ -19,10 +19,10 @@ COPY workflows/rust/ .
 # Newer than the stand-ins, so Cargo rebuilds the Worker itself.
 RUN touch src/main.rs src/lib.rs && cargo build --release --locked
 
-# make test: Clippy and the tests. The Workflow tests start Temporal dev
-# servers, with the same Temporal CLI the demo runs.
+# make test: rustfmt, Clippy and the tests. The Workflow tests start Temporal
+# dev servers, with the same Temporal CLI the demo runs.
 FROM base AS test-deps
-RUN rustup component add clippy
+RUN rustup component add clippy rustfmt
 COPY --from=temporalio/temporal:1.9.1 /usr/local/bin/temporal /usr/local/bin/temporal
 ENV TEMPORAL_CLI_PATH=/usr/local/bin/temporal
 COPY workflows/rust/Cargo.toml workflows/rust/Cargo.lock ./
@@ -33,6 +33,7 @@ RUN mkdir src && echo "fn main() {}" > src/main.rs && touch src/lib.rs \
 FROM test-deps AS test
 COPY workflows/rust/ .
 RUN touch src/main.rs src/lib.rs \
+    && cargo fmt --check \
     && cargo clippy --all-targets --locked -- -D warnings \
     && cargo test --locked
 

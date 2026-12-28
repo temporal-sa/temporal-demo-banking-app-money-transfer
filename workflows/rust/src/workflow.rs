@@ -55,6 +55,7 @@ impl AccountTransferWorkflow {
                 timer = ctx.timer(Duration::from_secs(APPROVAL_SECONDS)) => match timer {
                     TimerResult::Fired => false,
                     // A cancelled transfer ends Canceled, not ApprovalTimeout.
+                    // Safeguard only: in SDK 1.4.0 the wait above returns the cancellation first.
                     TimerResult::Cancelled => return Err(WorkflowTermination::cancelled()),
                 },
             };
