@@ -49,7 +49,7 @@ const SCENARIO_BOXES: Record<TransferScenario, { title: string; text: string }> 
   },
   api_downtime: {
     title: 'API Downtime',
-    text: "The bank's withdraw API is down for the first few attempts, so Withdraw funds will fail several times. Temporal retries it until the API is back, then the transfer finishes.",
+    text: "The bank's withdraw API is down for the first few attempts, so Withdraw funds will fail several times. Temporal retries it with exponential backoff: each retry waits twice as long as the one before, 1 second, then 2, 4 and 8. Once the API is back, the transfer finishes.",
   },
   bug_in_workflow: {
     title: 'Bug in Workflow',
