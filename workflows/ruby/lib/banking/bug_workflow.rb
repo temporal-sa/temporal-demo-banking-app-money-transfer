@@ -3,7 +3,7 @@
 require 'temporalio/workflow'
 
 require_relative 'activities'
-require_relative 'settings'
+require_relative 'workflow_helpers'
 
 # The Bug in Workflow scenario's Workflow, in two versions that both register
 # under the same Workflow Type, each on its own Worker.
@@ -19,6 +19,8 @@ module Banking
   # AccountTransferWorkflowRecoverableFailureFixed, is the fix that "Deploy
   # code fix" runs.
   class AccountTransferWorkflowRecoverableFailure < Temporalio::Workflow::Definition
+    include TransferSteps
+
     Workflow = Temporalio::Workflow
 
     workflow_name 'AccountTransferWorkflowRecoverableFailure'
@@ -26,24 +28,16 @@ module Banking
     def execute(input)
       idempotency_key = Workflow.random.uuid
 
-      Workflow.execute_activity(Activities::Validate, input, **ACTIVITY_OPTIONS)
-      withdrawal = Workflow.execute_activity(
-        Activities::Withdraw,
-        { 'account' => input['fromAccount'], 'amount' => input['amount'], 'idempotencyKey' => idempotency_key },
-        **ACTIVITY_OPTIONS
-      )
+      activity(Activities::Validate, input)
+      withdrawal = activity(Activities::Withdraw, BankRequest.withdrawal(input, idempotency_key))
 
       # A plain Ruby exception fails the Workflow Task, not the Workflow, so
       # the transfer stays Running and Temporal retries the task until the code is fixed.
       raise 'Simulated bug - fix me!' if SIMULATE_BUG
 
-      deposit = Workflow.execute_activity(
-        Activities::Deposit,
-        { 'account' => input['toAccount'], 'amount' => input['amount'], 'idempotencyKey' => idempotency_key },
-        **ACTIVITY_OPTIONS
-      )
+      deposit = activity(Activities::Deposit, BankRequest.deposit(input, idempotency_key))
       result = { 'withdrawalId' => withdrawal['confirmationId'], 'depositId' => deposit['confirmationId'] }
-      Workflow.execute_activity(Activities::SendNotification, result, **ACTIVITY_OPTIONS)
+      activity(Activities::SendNotification, result)
       result
     end
   end
@@ -53,6 +47,8 @@ module Banking
   # Task Queue. The new Worker replays the transfer's history (validate,
   # withdraw), which matches this code, and carries on with the deposit.
   class AccountTransferWorkflowRecoverableFailureFixed < Temporalio::Workflow::Definition
+    include TransferSteps
+
     Workflow = Temporalio::Workflow
 
     workflow_name 'AccountTransferWorkflowRecoverableFailure'
@@ -60,20 +56,12 @@ module Banking
     def execute(input)
       idempotency_key = Workflow.random.uuid
 
-      Workflow.execute_activity(Activities::Validate, input, **ACTIVITY_OPTIONS)
-      withdrawal = Workflow.execute_activity(
-        Activities::Withdraw,
-        { 'account' => input['fromAccount'], 'amount' => input['amount'], 'idempotencyKey' => idempotency_key },
-        **ACTIVITY_OPTIONS
-      )
+      activity(Activities::Validate, input)
+      withdrawal = activity(Activities::Withdraw, BankRequest.withdrawal(input, idempotency_key))
 
-      deposit = Workflow.execute_activity(
-        Activities::Deposit,
-        { 'account' => input['toAccount'], 'amount' => input['amount'], 'idempotencyKey' => idempotency_key },
-        **ACTIVITY_OPTIONS
-      )
+      deposit = activity(Activities::Deposit, BankRequest.deposit(input, idempotency_key))
       result = { 'withdrawalId' => withdrawal['confirmationId'], 'depositId' => deposit['confirmationId'] }
-      Workflow.execute_activity(Activities::SendNotification, result, **ACTIVITY_OPTIONS)
+      activity(Activities::SendNotification, result)
       result
     end
   end

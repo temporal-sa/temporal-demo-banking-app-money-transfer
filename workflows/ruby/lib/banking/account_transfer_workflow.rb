@@ -6,14 +6,16 @@ require 'temporalio/workflow'
 require 'timeout'
 
 require_relative 'activities'
-# ACTIVITY_OPTIONS is every Activity's timeout. Retries use Temporal's default
-# Retry Policy; see settings.rb.
-require_relative 'settings'
+# activity runs each Activity with ACTIVITY_OPTIONS, every Activity's timeout.
+# Retries use Temporal's default Retry Policy; see settings.rb.
+require_relative 'workflow_helpers'
 
 module Banking
   # Moves money from one account to another. Every scenario but Bug in
   # Workflow runs it: the bank decides whether a step fails.
   class AccountTransferWorkflow < Temporalio::Workflow::Definition
+    include TransferSteps
+
     Workflow = Temporalio::Workflow
     ApplicationError = Temporalio::Error::ApplicationError
 
@@ -22,22 +24,19 @@ module Banking
 
     STEP = Temporalio::SearchAttributes::Key.new('Step', Temporalio::SearchAttributes::IndexedValueType::KEYWORD)
 
+    # A bank employee's decision arrives as a Signal
     def initialize
       super
-      @decided = false
-      @approved = false
+      @approved = nil # nil until a bank employee decides
     end
 
-    # A bank employee's decision arrives as a Signal
     workflow_signal name: 'approveTransfer'
     def approve_transfer
-      @decided = true
       @approved = true
     end
 
     workflow_signal name: 'denyTransfer'
     def deny_transfer
-      @decided = true
       @approved = false
     end
 
@@ -46,16 +45,16 @@ module Banking
 
       # Validate
       set_step('Validate')
-      Workflow.execute_activity(Activities::Validate, input, **ACTIVITY_OPTIONS)
+      activity(Activities::Validate, input)
 
       # Large transfers wait for a bank employee's approval, before any money moves
       if input['amount'] > APPROVAL_LIMIT
         set_step('Approval')
-        Workflow.execute_activity(Activities::RegisterApproval, input, **ACTIVITY_OPTIONS)
+        activity(Activities::RegisterApproval, input)
         begin
-          Workflow.timeout(APPROVAL_SECONDS) { Workflow.wait_condition { @decided } }
+          Workflow.timeout(APPROVAL_SECONDS) { Workflow.wait_condition { !@approved.nil? } }
         rescue Timeout::Error
-          Workflow.execute_activity(Activities::RemoveApproval, **ACTIVITY_OPTIONS)
+          activity(Activities::RemoveApproval)
           raise ApplicationError.new(
             "Approval not received within #{APPROVAL_SECONDS} seconds", type: 'ApprovalTimeout', non_retryable: true
           )
@@ -69,31 +68,23 @@ module Banking
 
       # Withdraw
       set_step('Withdraw')
-      withdrawal = Workflow.execute_activity(
-        Activities::Withdraw,
-        { 'account' => input['fromAccount'], 'amount' => input['amount'], 'idempotencyKey' => idempotency_key },
-        **ACTIVITY_OPTIONS
-      )
+      withdrawal = activity(Activities::Withdraw, BankRequest.withdrawal(input, idempotency_key))
 
       # Deposit, and undo the withdrawal if it fails for good
       set_step('Deposit')
       begin
-        deposit = Workflow.execute_activity(
-          Activities::Deposit,
-          { 'account' => input['toAccount'], 'amount' => input['amount'], 'idempotencyKey' => idempotency_key },
-          **ACTIVITY_OPTIONS
-        )
+        deposit = activity(Activities::Deposit, BankRequest.deposit(input, idempotency_key))
       rescue Temporalio::Error::ActivityError => e
         raise if Temporalio::Error.canceled?(e)
 
-        Workflow.execute_activity(Activities::UndoWithdraw, withdrawal, **ACTIVITY_OPTIONS)
+        activity(Activities::UndoWithdraw, withdrawal)
         raise ApplicationError.new(reason(e), type: 'DepositFailed', non_retryable: true)
       end
 
       # Send notification
       result = { 'withdrawalId' => withdrawal['confirmationId'], 'depositId' => deposit['confirmationId'] }
       set_step('Send notification')
-      Workflow.execute_activity(Activities::SendNotification, result, **ACTIVITY_OPTIONS)
+      activity(Activities::SendNotification, result)
       result
     end
 
