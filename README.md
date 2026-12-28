@@ -115,6 +115,15 @@ The env file supports two authentication methods:
 
 With `CLOUD_ENV`, no local Temporal server is started. The worker and the server connect directly to your Cloud namespace. Combine with `ENCRYPT=1` for encrypted payloads on Cloud.
 
+**mTLS key file permissions on Linux.** The containers do not run as root. The server and the Python, Go, Java, Ruby, PHP and Rust Workers run as UID 10001, the TypeScript Worker as UID 1000 and the .NET Worker as UID 1654. Docker mounts `TEMPORAL_CERT_PATH` and `TEMPORAL_KEY_PATH` into the containers with their host owner and mode. A key with mode `600` owned by your own user can't be read by those UIDs, and the Worker and the server stop at startup with `Permission denied: '/certs/client.key'`. To fix it, make a copy of the key for the demo that other users can read, inside a folder only you can open, and point `TEMPORAL_KEY_PATH` at the copy:
+
+```bash
+mkdir -m 700 ~/.temporal-demo-certs
+install -m 644 /path/to/client.key ~/.temporal-demo-certs/client.key
+```
+
+Docker opens the folder on the host as root, so the folder's `700` mode doesn't stop the containers from reading the file. On macOS, Docker Desktop and Colima share files from your Mac in a way that can hide this problem; if you see the same error there, use the same fix.
+
 ## AWS Lambda Worker Container
 
 The normal worker remains available through `uv run --package banking-demo-workflows worker` and `docker/worker-python.Dockerfile`. For Temporal Serverless Workers on AWS Lambda, build the Lambda-specific image:
