@@ -34,9 +34,21 @@ async fn local<F: Future>(test: F) -> F::Output {
 struct FakeControl {
     queues: Arc<Mutex<Vec<BugQueue>>>,
     reports: Arc<Mutex<Vec<String>>>,
+    /// When set, the queue list fails with this error.
+    error: Arc<Mutex<Option<String>>>,
+    /// How long each "started" report takes, to stand in for a slow API.
+    report_delay: Arc<Mutex<Duration>>,
 }
 
 impl FakeControl {
+    fn fail(&self, error: &str) {
+        *self.error.lock().unwrap() = Some(error.to_string());
+    }
+
+    fn slow_reports(&self, delay: Duration) {
+        *self.report_delay.lock().unwrap() = delay;
+    }
+
     fn set(&self, queues: &[(&str, &str)]) {
         *self.queues.lock().unwrap() = queues
             .iter()
@@ -54,10 +66,17 @@ impl FakeControl {
 
 impl BugControl for FakeControl {
     async fn bug_queues(&self) -> Result<Vec<BugQueue>, String> {
+        if let Some(error) = self.error.lock().unwrap().clone() {
+            return Err(error);
+        }
         Ok(self.queues.lock().unwrap().clone())
     }
 
     async fn report_worker(&self, task_queue: &str, identity: &str, _version: &str, state: &str) {
+        if state == "started" {
+            let delay = *self.report_delay.lock().unwrap();
+            tokio::time::sleep(delay).await;
+        }
         let prefix = identity.split('@').next().unwrap_or_default();
         self.reports
             .lock()
@@ -315,6 +334,63 @@ async fn a_worker_that_crashes_is_removed_and_reported_stopped() {
         );
         control.set(&[]);
         manager.sync().await.unwrap();
+        env.shutdown().await.unwrap();
+    })
+    .await;
+}
+
+#[tokio::test]
+async fn a_failed_check_leaves_the_workers_as_they_are() {
+    local(async {
+        let env = dev_server().await;
+        let api = fake_api(false).await;
+        let control = FakeControl::default();
+        let mut manager = manager(env.client(), &api, &control);
+        control.set(&[("bug-alice", BUG_VERSION)]);
+        manager.sync().await.unwrap();
+        let before = manager.running();
+
+        control.fail("GET /api/internal/bug-queues: 503");
+        let result = manager.sync().await;
+
+        assert!(result.is_err(), "sync returned {result:?}");
+        assert_eq!(manager.running(), before);
+        assert_eq!(control.sent(), ["bug-alice v1-bug started"]);
+
+        control.set(&[]);
+        *control.error.lock().unwrap() = None;
+        manager.sync().await.unwrap();
+        env.shutdown().await.unwrap();
+    })
+    .await;
+}
+
+#[tokio::test]
+async fn shutdown_cuts_a_slow_check_short() {
+    local(async {
+        let env = dev_server().await;
+        let api = fake_api(false).await;
+        let control = FakeControl::default();
+        let manager = manager(env.client(), &api, &control);
+        // The check gets stuck reporting the new Worker to a slow API.
+        control.slow_reports(Duration::from_secs(60));
+        control.set(&[("bug-alice", BUG_VERSION)]);
+        let (stop, stop_requested) = tokio::sync::oneshot::channel::<()>();
+        let run = tokio::task::spawn_local(manager.run(stop_requested));
+        tokio::time::sleep(Duration::from_millis(500)).await;
+
+        let started = std::time::Instant::now();
+        let _ = stop.send(());
+        run.await.unwrap();
+
+        assert!(
+            started.elapsed() < Duration::from_secs(5),
+            "stopping took {:?}",
+            started.elapsed()
+        );
+        // The Worker whose "started" report was cut short is still stopped and
+        // reported, so the Workers card doesn't show it as running.
+        assert_eq!(control.sent(), ["bug-alice v1-bug stopped"]);
         env.shutdown().await.unwrap();
     })
     .await;

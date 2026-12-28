@@ -10,6 +10,10 @@ use temporalio_sdk::{ActivityOptions, WorkflowContext};
 /// Used when TEMPORAL_TASK_QUEUE is not set.
 pub const TASK_QUEUE: &str = "MoneyTransfer";
 
+/// How long a stopping Worker gives its running Activities before it cancels
+/// them. Every Worker stops at once, so this fits in Docker's 10 s grace period.
+pub const STOP_TIMEOUT: Duration = Duration::from_secs(5);
+
 // This demo uses Temporal's default Retry Policy. To adjust retries, set a RetryPolicy.
 // See https://docs.temporal.io/encyclopedia/retry-policies
 pub fn activity_options() -> ActivityOptions {

@@ -1,10 +1,14 @@
 //! Runs the money transfer Workflows and Activities.
 
-use std::{sync::Arc, time::Duration};
+use std::sync::Arc;
 
 use banking_worker::{
-    activities::Activities, backend::BackendClient, bank::BankClient,
-    bug_workers::BugWorkerManager, codec::EncryptionCodec, types::TASK_QUEUE,
+    activities::Activities,
+    backend::BackendClient,
+    bank::BankClient,
+    bug_workers::BugWorkerManager,
+    codec::EncryptionCodec,
+    types::{STOP_TIMEOUT, TASK_QUEUE},
     workflow::AccountTransferWorkflow,
 };
 use temporalio_client::{
@@ -15,10 +19,6 @@ use temporalio_common::data_converters::{
 };
 use temporalio_sdk::{Runtime, Worker, WorkerOptions};
 use tokio::{sync::oneshot, task::LocalSet};
-
-/// How long a stopping Worker gives its running Activities before it cancels
-/// them. Every Worker stops at once, so this fits in Docker's 10 s grace period.
-const STOP_TIMEOUT: Duration = Duration::from_secs(5);
 
 #[tokio::main]
 async fn main() -> Result<(), Box<dyn std::error::Error>> {

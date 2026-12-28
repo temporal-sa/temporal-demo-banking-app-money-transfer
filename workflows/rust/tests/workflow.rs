@@ -311,6 +311,39 @@ async fn cancelling_during_the_deposit_cancels_the_transfer_without_the_undo() {
 }
 
 #[tokio::test]
+async fn cancelling_during_the_approval_wait_cancels_the_transfer() {
+    local(async {
+        let env = dev_server().await;
+        let runtime = runtime();
+        let fake = FakeActivities::default();
+        let worker = RunningWorker::start(&runtime, env.client(), transfer_worker("q", &fake));
+
+        let handle = start_transfer(env.client(), "q", "transfer-cancel-wait", large()).await;
+        wait_for(
+            env.client(),
+            "transfer-cancel-wait",
+            EventType::TimerStarted,
+        )
+        .await;
+        handle
+            .cancel(WorkflowCancelOptions::default())
+            .await
+            .unwrap();
+        let result = handle.get_result(WorkflowGetResultOptions::default()).await;
+
+        assert!(
+            matches!(result, Err(WorkflowGetResultError::Cancelled { .. })),
+            "the transfer ended with {result:?}, want Canceled"
+        );
+        // No ApprovalTimeout path: the approval isn't removed and no money moves.
+        assert_eq!(fake.ran(), ["validate", "registerApproval"]);
+        worker.stop().await;
+        env.shutdown().await.unwrap();
+    })
+    .await;
+}
+
+#[tokio::test]
 async fn the_idempotency_key_is_the_same_on_the_withdrawal_and_the_deposit() {
     local(async {
         let env = dev_server().await;

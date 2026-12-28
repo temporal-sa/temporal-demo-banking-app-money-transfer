@@ -5,8 +5,8 @@ use std::time::Duration;
 
 use temporalio_macros::{workflow, workflow_methods};
 use temporalio_sdk::{
-    ActivityExecutionError, ApplicationFailure, SyncWorkflowContext, WorkflowContext,
-    WorkflowResult, workflows::select,
+    ActivityExecutionError, ApplicationFailure, SyncWorkflowContext, TimerResult, WorkflowContext,
+    WorkflowResult, WorkflowTermination, workflows::select,
 };
 
 use crate::{
@@ -52,7 +52,11 @@ impl AccountTransferWorkflow {
             .await?;
             let decided = select! {
                 result = ctx.wait_condition(|s| s.decided) => { result?; true }
-                _ = ctx.timer(Duration::from_secs(APPROVAL_SECONDS)) => false,
+                timer = ctx.timer(Duration::from_secs(APPROVAL_SECONDS)) => match timer {
+                    TimerResult::Fired => false,
+                    // A cancelled transfer ends Canceled, not ApprovalTimeout.
+                    TimerResult::Cancelled => return Err(WorkflowTermination::cancelled()),
+                },
             };
             if !decided {
                 ctx.execute_activity(Activities::remove_approval, (), activity_options())
@@ -138,7 +142,7 @@ impl AccountTransferWorkflow {
 }
 
 /// A non-retryable failure of this type, which ends the transfer.
-fn failure(message: impl Into<String>, type_name: &str) -> temporalio_sdk::WorkflowTermination {
+fn failure(message: impl Into<String>, type_name: &str) -> WorkflowTermination {
     ApplicationFailure::builder(message.into())
         .type_name(type_name.to_string())
         .non_retryable(true)

@@ -21,6 +21,12 @@ temporalio-sdk = "=1.4.0"
 temporalio-workflow = "=1.4.0"
 tokio = { version = "1.47", features = ["macros", "rt-multi-thread", "time", "signal", "sync"] }
 
+[features]
+# Test-only hooks, such as making a bug Worker crash.
+testing = []
+
 [dev-dependencies]
+# Turns on the testing feature for the integration tests.
+banking-worker = { path = ".", features = ["testing"] }
 temporalio-sdk = { version = "=1.4.0", features = ["testing"] }
 wiremock = "0.6"

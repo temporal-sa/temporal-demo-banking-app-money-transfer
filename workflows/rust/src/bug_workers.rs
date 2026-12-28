@@ -30,6 +30,7 @@ use crate::{
     bug_workflow::{
         AccountTransferWorkflowRecoverableFailure, AccountTransferWorkflowRecoverableFailureFixed,
     },
+    types::STOP_TIMEOUT,
 };
 
 /// The Bug in Workflow code versions: v1 has the bug, v2 has the fix.
@@ -38,10 +39,6 @@ pub const FIXED_VERSION: &str = "v2";
 
 /// How often the manager asks the API which queues to run.
 const SYNC_INTERVAL: Duration = Duration::from_secs(2);
-
-/// How long a stopping Worker gives its running Activities before it cancels
-/// them.
-const STOP_TIMEOUT: Duration = Duration::from_secs(5);
 
 /// The API, as the manager uses it.
 pub trait BugControl {
@@ -72,10 +69,22 @@ struct BugWorker {
     version: String,
     identity: String,
     stopping: Rc<Cell<bool>>,
-    stop: oneshot::Sender<()>,
+    /// Taken when the manager asks the Worker to stop.
+    stop: Option<oneshot::Sender<()>>,
     done: JoinHandle<()>,
     /// Shuts the Worker down without the manager knowing, for tests.
+    #[cfg(any(test, feature = "testing"))]
     shut_down: Box<dyn Fn()>,
+}
+
+impl BugWorker {
+    /// Asks the Worker to stop, so its end isn't taken for a crash.
+    fn request_stop(&mut self) {
+        self.stopping.set(true);
+        if let Some(stop) = self.stop.take() {
+            let _ = stop.send(());
+        }
+    }
 }
 
 /// A bug Worker that stopped on its own.
@@ -117,7 +126,8 @@ impl<C: BugControl> BugWorkerManager<C> {
     }
 
     /// Checks the API every two seconds until `shutdown` completes, then stops
-    /// every Worker it started, all at once.
+    /// every Worker it started, all at once. Shutdown cuts a check short, so a
+    /// stop during a version swap doesn't wait for the swap first.
     pub async fn run(mut self, shutdown: impl Future) {
         tokio::pin!(shutdown);
         let mut ticker = tokio::time::interval(SYNC_INTERVAL);
@@ -126,9 +136,17 @@ impl<C: BugControl> BugWorkerManager<C> {
             tokio::select! {
                 _ = &mut shutdown => break,
                 _ = ticker.tick() => {
-                    if let Err(error) = self.sync().await {
+                    let checked = tokio::select! {
+                        result = self.sync() => Some(result),
+                        _ = &mut shutdown => None,
+                    };
+                    match checked {
+                        None => break,
                         // The API may be restarting; the next check tries again.
-                        eprintln!("Bug in Workflow Workers: couldn't check the API: {error}");
+                        Some(Err(error)) => {
+                            eprintln!("Bug in Workflow Workers: couldn't check the API: {error}");
+                        }
+                        Some(Ok(())) => {}
                     }
                 }
                 Some(crash) = self.crashed.recv() => self.on_crash(crash).await,
@@ -213,14 +231,9 @@ impl<C: BugControl> BugWorkerManager<C> {
         let worker = Worker::new(&self.runtime, self.client.clone(), options)
             .map_err(|error| error.to_string())?;
 
-        // Report the start before the Worker runs, so its "stopped" can't come first.
-        self.control
-            .report_worker(queue, &identity, version, "started")
-            .await;
-        println!("Bug in Workflow: started a Worker {identity} on {queue}");
-
         self.next_id += 1;
         let id = self.next_id;
+        #[cfg(any(test, feature = "testing"))]
         let shut_down = Box::new(worker.shutdown_handle());
         let stopping = Rc::new(Cell::new(false));
         let (stop, stop_requested) = oneshot::channel();
@@ -251,19 +264,29 @@ impl<C: BugControl> BugWorkerManager<C> {
             BugWorker {
                 id,
                 version: version.to_string(),
-                identity,
+                identity: identity.clone(),
                 stopping,
-                stop,
+                stop: Some(stop),
                 done,
+                #[cfg(any(test, feature = "testing"))]
                 shut_down,
             },
         );
+
+        // The Worker is in the map before this report, so if shutdown cuts the
+        // report short, stop_all still stops it and reports it stopped. Every
+        // report comes from the manager in turn, so "started" still comes
+        // before that Worker's "stopped".
+        self.control
+            .report_worker(queue, &identity, version, "started")
+            .await;
+        println!("Bug in Workflow: started a Worker {identity} on {queue}");
         Ok(())
     }
 
     /// Makes the queue's Worker stop as if it had crashed: the manager didn't
     /// ask for it. For tests.
-    #[doc(hidden)]
+    #[cfg(any(test, feature = "testing"))]
     pub fn crash_for_test(&self, queue: &str) {
         if let Some(worker) = self.running.get(queue) {
             (worker.shut_down)();
@@ -293,10 +316,16 @@ impl<C: BugControl> BugWorkerManager<C> {
             .await;
     }
 
+    /// Stops the queue's Worker. The Worker stays in the map until it has
+    /// stopped, so if shutdown cuts this short, `stop_all` still waits for it.
     async fn stop(&mut self, queue: &str) {
-        if let Some(worker) = self.running.remove(queue) {
-            Self::stop_worker(&self.control, queue.to_string(), worker).await;
-        }
+        let Some(worker) = self.running.get_mut(queue) else {
+            return;
+        };
+        worker.request_stop();
+        let _ = (&mut worker.done).await;
+        let worker = self.running.remove(queue).expect("still in the map");
+        Self::report_stopped(&self.control, queue, &worker).await;
     }
 
     /// Stops every Worker at the same time, so shutdown fits in a container's
@@ -312,12 +341,15 @@ impl<C: BugControl> BugWorkerManager<C> {
         .await;
     }
 
-    async fn stop_worker(control: &C, queue: String, worker: BugWorker) {
-        worker.stopping.set(true);
-        let _ = worker.stop.send(());
-        let _ = worker.done.await;
+    async fn stop_worker(control: &C, queue: String, mut worker: BugWorker) {
+        worker.request_stop();
+        let _ = (&mut worker.done).await;
+        Self::report_stopped(control, &queue, &worker).await;
+    }
+
+    async fn report_stopped(control: &C, queue: &str, worker: &BugWorker) {
         control
-            .report_worker(&queue, &worker.identity, &worker.version, "stopped")
+            .report_worker(queue, &worker.identity, &worker.version, "stopped")
             .await;
         println!(
             "Bug in Workflow: stopped a Worker {} on {queue}",

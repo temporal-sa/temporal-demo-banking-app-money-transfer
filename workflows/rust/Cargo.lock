@@ -142,6 +142,7 @@ name = "banking-worker"
 version = "0.1.0"
 dependencies = [
  "aes-gcm",
+ "banking-worker",
  "chrono",
  "futures",
  "gethostname",
