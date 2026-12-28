@@ -123,10 +123,11 @@ func TestDeployingTheFixedWorkerFinishesTheStuckTransfer(t *testing.T) {
 	// Stuck on the bug after the withdrawal: Running, and its Workflow Task retrying.
 	deadline := time.Now().Add(30 * time.Second)
 	for {
-		description, err := c.DescribeWorkflowExecution(ctx, run.GetID(), run.GetRunID())
+		described, err := c.DescribeWorkflow(ctx, run.GetID(), run.GetRunID())
 		if err != nil {
 			t.Fatal(err)
 		}
+		description := described.RawResponse
 		if task := description.GetPendingWorkflowTask(); task != nil && task.GetAttempt() >= 2 {
 			if status := description.GetWorkflowExecutionInfo().GetStatus(); status != enumspb.WORKFLOW_EXECUTION_STATUS_RUNNING {
 				t.Fatalf("the transfer is %v, want Running", status)
