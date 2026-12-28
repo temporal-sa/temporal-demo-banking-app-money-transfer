@@ -45,13 +45,13 @@ const SYNTAX: Record<CodeLanguage, Syntax> = {
     builtins: new Set([
       'workflow', 'AccountTransferActivities', 'ApplicationError', 'RuntimeError', 'Exception',
       'TransferInput', 'TransferOutput', 'DepositResponse', 'timedelta', 'asyncio', 'TimeoutError',
-      'Sequence', 'RawValue', 'Any',
+      'Sequence', 'RawValue', 'Any', 'BankRequest',
     ]),
     methods: new Set([
       'execute_activity', 'wait_condition', 'defn', 'run', 'uuid4', 'payload_converter', 'info',
       'from_payload',
     ]),
-    domain: new Set([...ACTIVITY_NAMES, 'updateProgress', 'updateProgressStatus']),
+    domain: new Set([...ACTIVITY_NAMES, 'activity', 'updateProgress', 'updateProgressStatus']),
   },
   go: {
     comment: '//',
@@ -76,7 +76,7 @@ const SYNTAX: Record<CodeLanguage, Syntax> = {
     constants: new Set(['true', 'false', 'null', 'undefined']),
     builtins: new Set([
       'Promise', 'ApplicationFailure', 'ActivityFailure', 'Error', 'ReturnType', 'TransferInput',
-      'TransferOutput',
+      'TransferOutput', 'BankRequest',
     ]),
     methods: new Set([
       'proxyActivities', 'condition', 'nonRetryable', 'workflowInfo', 'uuid4', 'createActivities',
@@ -94,6 +94,7 @@ const SYNTAX: Record<CodeLanguage, Syntax> = {
       'Workflow', 'ActivityOptions', 'RetryOptions', 'Duration', 'ActivityFailure',
       'ApplicationFailure', 'Boolean', 'DynamicWorkflow', 'EncodedValues', 'IllegalStateException', 'Object',
       'String', 'TransferActivities', 'TransferInput', 'TransferOutput', 'TransferMessages',
+      'BankRequest',
     ]),
     methods: new Set([
       'newActivityStub', 'newBuilder', 'setStartToCloseTimeout', 'setRetryOptions',
@@ -112,14 +113,14 @@ const SYNTAX: Record<CodeLanguage, Syntax> = {
     builtins: new Set([
       'Workflow', 'WorkflowRun', 'Task', 'TimeSpan', 'ActivityOptions', 'ActivityFailureException',
       'ApplicationFailureException', 'InvalidOperationException', 'IRawValue', 'TransferActivities',
-      'TransferInput', 'TransferOutput',
+      'TransferInput', 'TransferOutput', 'BankRequest', 'Func', 'Expression',
     ]),
     methods: new Set([
       'ExecuteActivityAsync', 'WaitConditionAsync', 'FromSeconds', 'NewGuid', 'ToValue',
       'StartToCloseTimeout', 'RetryPolicy', 'InitialInterval', 'BackoffCoefficient',
       'MaximumInterval',
     ]),
-    domain: new Set([...ACTIVITY_NAMES, 'RunAsync', 'UpdateProgressAsync']),
+    domain: new Set([...ACTIVITY_NAMES, 'Run', 'RunAsync', 'UpdateProgressAsync']),
   },
   ruby: {
     comment: '#',
@@ -127,13 +128,13 @@ const SYNTAX: Record<CodeLanguage, Syntax> = {
     constants: new Set(['true', 'false', 'nil', 'self']),
     builtins: new Set([
       'Temporalio', 'Workflow', 'Definition', 'RetryPolicy', 'Activities', 'ApplicationError',
-      'Timeout', 'Error', 'ActivityError',
+      'Timeout', 'Error', 'ActivityError', 'BankRequest',
     ]),
     methods: new Set([
       'execute_activity', 'wait_condition', 'timeout', 'workflow_dynamic', 'workflow_raw_args',
       'new', 'merge', 'payload_converter', 'from_payload', 'uuid',
     ]),
-    domain: new Set([...ACTIVITY_NAMES, 'execute', 'update_progress']),
+    domain: new Set([...ACTIVITY_NAMES, 'activity', 'execute', 'update_progress']),
   },
   php: {
     comment: '//',
@@ -144,7 +145,7 @@ const SYNTAX: Record<CodeLanguage, Syntax> = {
     constants: new Set(['true', 'false', 'null', 'this']),
     builtins: new Set([
       'Workflow', 'ActivityOptions', 'RetryOptions', 'TransferActivities', 'ActivityFailure',
-      'ApplicationFailure', 'Error',
+      'ApplicationFailure', 'Error', 'BankRequest',
     ]),
     methods: new Set([
       'newActivityStub', 'withStartToCloseTimeout', 'withRetryOptions', 'withInitialInterval',
@@ -161,13 +162,14 @@ const SYNTAX: Record<CodeLanguage, Syntax> = {
     builtins: new Set([
       'WorkflowContext', 'WorkflowResult', 'ActivityOptions', 'RetryPolicy', 'Duration',
       'temporalio_sdk', 'workflows', 'TransferActivities', 'ApplicationFailure', 'TransferInput', 'TransferOutput', 'Transfer',
+      'BankRequest',
     ]),
     methods: new Set([
       'execute_activity', 'wait_condition', 'timer', 'uuid4', 'with_start_to_close_timeout',
       'retry_policy', 'builder', 'initial_interval', 'backoff_coefficient', 'maximum_interval',
       'build', 'from_secs', 'type_name', 'non_retryable', 'into', 'clone',
     ]),
-    domain: new Set([...ACTIVITY_NAMES, 'account_transfer', 'activity_options', 'update_progress']),
+    domain: new Set([...ACTIVITY_NAMES, 'activity', 'account_transfer', 'activity_options', 'update_progress']),
   },
 }
 

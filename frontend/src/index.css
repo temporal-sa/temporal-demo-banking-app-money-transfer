@@ -29,9 +29,10 @@ dialog:modal { margin: auto; }
 
 /* A foldable block's header line: the whole line opens and closes the block. */
 .codeview .fold-toggle { all: unset; cursor: pointer; white-space: pre; }
-/* The marker sits in the line's indentation, just right of the line number. */
+/* The marker sits in the gutter, between the line number and the code, so it never
+   covers code at any indent. */
 .codeview .ln.fold { position: relative; }
-.codeview .fold-toggle > span[aria-hidden] { position: absolute; left: calc(3rem + 3px); color: var(--green); }
+.codeview .fold-toggle > span[aria-hidden] { position: absolute; left: 1.5rem; color: var(--green); }
 .codeview .fold-toggle:hover { color: var(--off-white); }
 .codeview .fold-toggle:focus-visible { outline: 1px solid var(--green); outline-offset: 1px; }
 .codeview .fold-count { color: var(--green); }
