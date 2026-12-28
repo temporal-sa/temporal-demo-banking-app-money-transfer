@@ -11,7 +11,9 @@ use temporalio_sdk::{
 
 use crate::{
     activities::Activities,
-    types::{BankRequest, TransferInput, TransferResult, activity, new_idempotency_key, set_step},
+    types::{
+        BankRequest, TransferInput, TransferResult, execute_activity, new_idempotency_key, set_step,
+    },
 };
 
 const APPROVAL_LIMIT: f64 = 1_000.0;
@@ -37,12 +39,12 @@ impl AccountTransferWorkflow {
 
         // Validate
         set_step(ctx, "Validate");
-        activity(ctx, Activities::validate, input.clone()).await?;
+        execute_activity(ctx, Activities::validate, input.clone()).await?;
 
         // Large transfers wait for a bank employee's approval, before any money moves
         if input.amount > APPROVAL_LIMIT {
             set_step(ctx, "Approval");
-            activity(ctx, Activities::register_approval, input.clone()).await?;
+            execute_activity(ctx, Activities::register_approval, input.clone()).await?;
             let decided = select! {
                 result = ctx.wait_condition(|s| s.decided) => { result?; true }
                 timer = ctx.timer(Duration::from_secs(APPROVAL_SECONDS)) => match timer {
@@ -53,7 +55,7 @@ impl AccountTransferWorkflow {
                 },
             };
             if !decided {
-                activity(ctx, Activities::remove_approval, ()).await?;
+                execute_activity(ctx, Activities::remove_approval, ()).await?;
                 return Err(failure(
                     format!("Approval not received within {APPROVAL_SECONDS} seconds"),
                     "ApprovalTimeout",
@@ -70,17 +72,17 @@ impl AccountTransferWorkflow {
         // Withdraw
         set_step(ctx, "Withdraw");
         let request = BankRequest::withdrawal(&input, &idempotency_key);
-        let withdrawal = activity(ctx, Activities::withdraw, request).await?;
+        let withdrawal = execute_activity(ctx, Activities::withdraw, request).await?;
 
         // Deposit, and undo the withdrawal if it fails for good
         set_step(ctx, "Deposit");
         let request = BankRequest::deposit(&input, &idempotency_key);
-        let deposit = match activity(ctx, Activities::deposit, request).await {
+        let deposit = match execute_activity(ctx, Activities::deposit, request).await {
             Ok(deposit) => deposit,
             // A cancelled transfer ends Canceled, without the undo.
             Err(error @ ActivityExecutionError::Cancelled(_)) => return Err(error.into()),
             Err(error) => {
-                activity(ctx, Activities::undo_withdraw, withdrawal).await?;
+                execute_activity(ctx, Activities::undo_withdraw, withdrawal).await?;
                 return Err(failure(reason(&error), "DepositFailed"));
             }
         };
@@ -91,7 +93,7 @@ impl AccountTransferWorkflow {
             deposit_id: deposit.confirmation_id,
         };
         set_step(ctx, "Send notification");
-        activity(ctx, Activities::send_notification, result.clone()).await?;
+        execute_activity(ctx, Activities::send_notification, result.clone()).await?;
         Ok(result)
     }
 

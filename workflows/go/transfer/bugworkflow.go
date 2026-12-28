@@ -49,8 +49,10 @@ func AccountTransferWorkflowRecoverableFailure(
 	).Get(ctx, &deposit); err != nil {
 		return TransferResult{}, err
 	}
-	result := TransferResult{WithdrawalID: withdrawal.ConfirmationID,
-		DepositID: deposit.ConfirmationID}
+	result := TransferResult{
+		WithdrawalID: withdrawal.ConfirmationID,
+		DepositID:    deposit.ConfirmationID,
+	}
 	notification := workflow.ExecuteActivity(ctx, a.SendNotification, result)
 	if err := notification.Get(ctx, nil); err != nil {
 		return TransferResult{}, err
@@ -90,8 +92,10 @@ func AccountTransferWorkflowRecoverableFailureFixed(
 	).Get(ctx, &deposit); err != nil {
 		return TransferResult{}, err
 	}
-	result := TransferResult{WithdrawalID: withdrawal.ConfirmationID,
-		DepositID: deposit.ConfirmationID}
+	result := TransferResult{
+		WithdrawalID: withdrawal.ConfirmationID,
+		DepositID:    deposit.ConfirmationID,
+	}
 	notification := workflow.ExecuteActivity(ctx, a.SendNotification, result)
 	if err := notification.Get(ctx, nil); err != nil {
 		return TransferResult{}, err

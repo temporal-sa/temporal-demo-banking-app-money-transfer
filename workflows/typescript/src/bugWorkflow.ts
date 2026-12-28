@@ -33,7 +33,8 @@ export async function AccountTransferWorkflowRecoverableFailure(
 
   const deposit = await activities.deposit(BankRequest.to(input, idempotencyKey));
   const result = {
-    withdrawalId: withdrawal.confirmationId, depositId: deposit.confirmationId,
+    withdrawalId: withdrawal.confirmationId,
+    depositId: deposit.confirmationId,
   };
   await activities.sendNotification(result);
   return result;
@@ -55,7 +56,8 @@ export async function AccountTransferWorkflowRecoverableFailureFixed(
 
   const deposit = await activities.deposit(BankRequest.to(input, idempotencyKey));
   const result = {
-    withdrawalId: withdrawal.confirmationId, depositId: deposit.confirmationId,
+    withdrawalId: withdrawal.confirmationId,
+    depositId: deposit.confirmationId,
   };
   await activities.sendNotification(result);
   return result;

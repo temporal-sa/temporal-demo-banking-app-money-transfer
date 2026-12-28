@@ -182,7 +182,7 @@ The entries show the Python Worker. `AccountTransferWorkflow`, in `account_trans
 
 **When to use it:** after the API Downtime or the crash section, or when someone asks what it took to survive the outage.
 
-**Where it is:** [`workflows/python/src/banking_workflows/models.py` lines 21–30](workflows/python/src/banking_workflows/models.py#L21-L30) (`code -g workflows/python/src/banking_workflows/models.py:21`), the timeout and the `activity` helper that both Workflows use to run every Activity, and [`account_transfer_workflow.py` lines 75–79](workflows/python/src/banking_workflows/account_transfer_workflow.py#L75-L79), and the bank call's error handling in [`activities.py` lines 141–153](workflows/python/src/banking_workflows/activities.py#L141-L153) and [`bank.py` lines 31–34](workflows/python/src/banking_workflows/bank.py#L31-L34)
+**Where it is:** [`workflows/python/src/banking_workflows/models.py` lines 23–35](workflows/python/src/banking_workflows/models.py#L23-L35) (`code -g workflows/python/src/banking_workflows/models.py:23`), the timeout and the `execute_activity` helpers that both Workflows use to run every Activity, and [`account_transfer_workflow.py` lines 76–80](workflows/python/src/banking_workflows/account_transfer_workflow.py#L76-L80), and the bank call's error handling in [`activities.py` lines 141–153](workflows/python/src/banking_workflows/activities.py#L141-L153) and [`bank.py` lines 31–34](workflows/python/src/banking_workflows/bank.py#L31-L34)
 
 ```python
 # This demo uses Temporal's default Retry Policy. To adjust retries, set a RetryPolicy.
@@ -190,17 +190,20 @@ The entries show the Python Worker. `AccountTransferWorkflow`, in `account_trans
 START_TO_CLOSE = timedelta(seconds=5)
 
 
-def activity(fn: Callable[..., Awaitable[T]], *args: Any) -> Awaitable[T]:
+def execute_activity(fn: MethodAsyncSingleParam[Any, A, T], arg: A) -> Awaitable[T]:
     """Runs an Activity from a Workflow with the options every Activity uses."""
-    return workflow.execute_activity_method(
-        fn, args=args, start_to_close_timeout=START_TO_CLOSE
-    )
+    return workflow.execute_activity_method(fn, arg, start_to_close_timeout=START_TO_CLOSE)
+
+
+def execute_activity_no_arg(fn: MethodAsyncNoParam[Any, T]) -> Awaitable[T]:
+    """Runs an Activity that takes no argument, with the same options."""
+    return workflow.execute_activity_method(fn, start_to_close_timeout=START_TO_CLOSE)
 ```
 
 ```python
 # Withdraw
 set_step("Withdraw")
-withdrawal = await activity(
+withdrawal = await execute_activity(
     TransferActivities.withdraw, BankRequest.withdrawal(input, idempotency_key)
 )
 ```
@@ -247,19 +250,19 @@ return ApplicationError(err.message, type="BankUnavailable")
 
 **When to use it:** right after the previous entry, or when someone asks what happens to money that has already left.
 
-**Where it is:** [`workflows/python/src/banking_workflows/account_transfer_workflow.py` lines 81–91](workflows/python/src/banking_workflows/account_transfer_workflow.py#L81-L91) (`code -g workflows/python/src/banking_workflows/account_transfer_workflow.py:81`)
+**Where it is:** [`workflows/python/src/banking_workflows/account_transfer_workflow.py` lines 82–92](workflows/python/src/banking_workflows/account_transfer_workflow.py#L82-L92) (`code -g workflows/python/src/banking_workflows/account_transfer_workflow.py:82`)
 
 ```python
 # Deposit, and undo the withdrawal if it fails for good
 set_step("Deposit")
 try:
-    deposit = await activity(
+    deposit = await execute_activity(
         TransferActivities.deposit, BankRequest.deposit(input, idempotency_key)
     )
 except ActivityError as err:
     if is_cancelled_exception(err):
         raise
-    await activity(TransferActivities.undo_withdraw, withdrawal)
+    await execute_activity(TransferActivities.undo_withdraw, withdrawal)
     raise ApplicationError(reason(err), type="DepositFailed", non_retryable=True)
 ```
 
@@ -277,18 +280,18 @@ except ActivityError as err:
 
 **When to use it:** during the Human-in-the-Loop section, or when someone asks how the Workflow waits for the back office.
 
-**Where it is:** [`workflows/python/src/banking_workflows/account_transfer_workflow.py` lines 56–73](workflows/python/src/banking_workflows/account_transfer_workflow.py#L56-L73) (`code -g workflows/python/src/banking_workflows/account_transfer_workflow.py:56`) and the Signal handlers at [lines 39–45](workflows/python/src/banking_workflows/account_transfer_workflow.py#L39-L45). **Approve** sends the Signal from the Go server, in [`server/internal/httpapi/approvals.go` lines 58–73](https://github.com/temporal-sa/temporal-demo-banking-app-money-transfer/blob/732e40ddc86f1643882d5a90b0da6404625cf9d2/server/internal/httpapi/approvals.go#L58-L73) (`code -g server/internal/httpapi/approvals.go:58`), through [`server/internal/temporal/client.go` lines 46–49](https://github.com/temporal-sa/temporal-demo-banking-app-money-transfer/blob/80b5da138e759d5cc4ebdebf7960ca5ac8202b75/server/internal/temporal/client.go#L46-L49).
+**Where it is:** [`workflows/python/src/banking_workflows/account_transfer_workflow.py` lines 57–74](workflows/python/src/banking_workflows/account_transfer_workflow.py#L57-L74) (`code -g workflows/python/src/banking_workflows/account_transfer_workflow.py:57`) and the Signal handlers at [lines 40–46](workflows/python/src/banking_workflows/account_transfer_workflow.py#L40-L46). **Approve** sends the Signal from the Go server, in [`server/internal/httpapi/approvals.go` lines 58–73](https://github.com/temporal-sa/temporal-demo-banking-app-money-transfer/blob/732e40ddc86f1643882d5a90b0da6404625cf9d2/server/internal/httpapi/approvals.go#L58-L73) (`code -g server/internal/httpapi/approvals.go:58`), through [`server/internal/temporal/client.go` lines 46–49](https://github.com/temporal-sa/temporal-demo-banking-app-money-transfer/blob/80b5da138e759d5cc4ebdebf7960ca5ac8202b75/server/internal/temporal/client.go#L46-L49).
 
 ```python
 if input.amount > APPROVAL_LIMIT:
     set_step("Approval")
-    await activity(TransferActivities.register_approval, input)
+    await execute_activity(TransferActivities.register_approval, input)
     try:
         await workflow.wait_condition(
             lambda: self.decided, timeout=timedelta(seconds=APPROVAL_SECONDS)
         )
     except asyncio.TimeoutError:
-        await activity(TransferActivities.remove_approval)
+        await execute_activity_no_arg(TransferActivities.remove_approval)
         raise ApplicationError(
             f"Approval not received within {APPROVAL_SECONDS} seconds",
             type="ApprovalTimeout",
@@ -353,7 +356,7 @@ if SIMULATE_BUG:
 
 **When to use it:** during the Advanced Visibility section, or when someone asks how operations would find stuck transfers.
 
-**Where it is:** [`workflows/python/src/banking_workflows/account_transfer_workflow.py` line 26](workflows/python/src/banking_workflows/account_transfer_workflow.py#L26) and [lines 100–103](workflows/python/src/banking_workflows/account_transfer_workflow.py#L100-L103) (`code -g workflows/python/src/banking_workflows/account_transfer_workflow.py:100`); the attribute is created by the `temporal` service's `--search-attribute Step=Keyword` flag in [`docker-compose.yml` line 40](https://github.com/temporal-sa/temporal-demo-banking-app-money-transfer/blob/80b5da138e759d5cc4ebdebf7960ca5ac8202b75/docker-compose.yml#L40), or without Docker in [`scripts/start.sh` line 143](https://github.com/temporal-sa/temporal-demo-banking-app-money-transfer/blob/f56789c080051664509ba6ca924e4b90b1fc4cc9/scripts/start.sh#L143)
+**Where it is:** [`workflows/python/src/banking_workflows/account_transfer_workflow.py` line 27](workflows/python/src/banking_workflows/account_transfer_workflow.py#L27) and [lines 103–106](workflows/python/src/banking_workflows/account_transfer_workflow.py#L103-L106) (`code -g workflows/python/src/banking_workflows/account_transfer_workflow.py:103`); the attribute is created by the `temporal` service's `--search-attribute Step=Keyword` flag in [`docker-compose.yml` line 40](https://github.com/temporal-sa/temporal-demo-banking-app-money-transfer/blob/80b5da138e759d5cc4ebdebf7960ca5ac8202b75/docker-compose.yml#L40), or without Docker in [`scripts/start.sh` line 143](https://github.com/temporal-sa/temporal-demo-banking-app-money-transfer/blob/f56789c080051664509ba6ca924e4b90b1fc4cc9/scripts/start.sh#L143)
 
 ```python
 STEP = SearchAttributeKey.for_keyword("Step")

@@ -6,7 +6,7 @@ require 'temporalio/workflow'
 require 'timeout'
 
 require_relative 'activities'
-# activity runs each Activity with ACTIVITY_OPTIONS, every Activity's timeout.
+# execute_activity runs each Activity with ACTIVITY_OPTIONS, every Activity's timeout.
 # Retries use Temporal's default Retry Policy; see settings.rb.
 require_relative 'workflow_helpers'
 
@@ -16,7 +16,6 @@ module Banking
   class AccountTransferWorkflow < Temporalio::Workflow::Definition
     include TransferSteps
 
-    Workflow = Temporalio::Workflow
     ApplicationError = Temporalio::Error::ApplicationError
 
     APPROVAL_LIMIT = 1_000
@@ -45,16 +44,16 @@ module Banking
 
       # Validate
       set_step('Validate')
-      activity(Activities::Validate, input)
+      execute_activity(Activities::Validate, input)
 
       # Large transfers wait for a bank employee's approval, before any money moves
       if input['amount'] > APPROVAL_LIMIT
         set_step('Approval')
-        activity(Activities::RegisterApproval, input)
+        execute_activity(Activities::RegisterApproval, input)
         begin
           Workflow.timeout(APPROVAL_SECONDS) { Workflow.wait_condition { !@approved.nil? } }
         rescue Timeout::Error
-          activity(Activities::RemoveApproval)
+          execute_activity(Activities::RemoveApproval)
           raise ApplicationError.new(
             "Approval not received within #{APPROVAL_SECONDS} seconds",
             type: 'ApprovalTimeout', non_retryable: true
@@ -69,16 +68,20 @@ module Banking
 
       # Withdraw
       set_step('Withdraw')
-      withdrawal = activity(Activities::Withdraw, BankRequest.withdrawal(input, idempotency_key))
+      withdrawal = execute_activity(
+        Activities::Withdraw, BankRequest.withdrawal(input, idempotency_key)
+      )
 
       # Deposit, and undo the withdrawal if it fails for good
       set_step('Deposit')
       begin
-        deposit = activity(Activities::Deposit, BankRequest.deposit(input, idempotency_key))
+        deposit = execute_activity(
+          Activities::Deposit, BankRequest.deposit(input, idempotency_key)
+        )
       rescue Temporalio::Error::ActivityError => e
         raise if Temporalio::Error.canceled?(e)
 
-        activity(Activities::UndoWithdraw, withdrawal)
+        execute_activity(Activities::UndoWithdraw, withdrawal)
         raise ApplicationError.new(reason(e), type: 'DepositFailed', non_retryable: true)
       end
 
@@ -86,7 +89,7 @@ module Banking
       result = { 'withdrawalId' => withdrawal['confirmationId'],
                  'depositId' => deposit['confirmationId'] }
       set_step('Send notification')
-      activity(Activities::SendNotification, result)
+      execute_activity(Activities::SendNotification, result)
       result
     end
 

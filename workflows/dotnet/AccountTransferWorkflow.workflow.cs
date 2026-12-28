@@ -35,16 +35,16 @@ public class AccountTransferWorkflow
 
         // Validate
         SetStep("Validate");
-        await Run(a => a.ValidateAsync(input));
+        await ExecuteActivity(a => a.ValidateAsync(input));
 
         // Large transfers wait for a bank employee's approval, before any money moves
         if (input.Amount > ApprovalLimit)
         {
             SetStep("Approval");
-            await Run(a => a.RegisterApprovalAsync(input));
+            await ExecuteActivity(a => a.RegisterApprovalAsync(input));
             if (!await Workflow.WaitConditionAsync(() => decided, ApprovalWait))
             {
-                await Run(a => a.RemoveApprovalAsync());
+                await ExecuteActivity(a => a.RemoveApprovalAsync());
                 throw new ApplicationFailureException(
                     $"Approval not received within {ApprovalSeconds} seconds",
                     "ApprovalTimeout", nonRetryable: true);
@@ -59,18 +59,19 @@ public class AccountTransferWorkflow
 
         // Withdraw
         SetStep("Withdraw");
-        var withdrawal = await Run(a => a.WithdrawAsync(BankRequest.From(input, key)));
+        var withdrawal = await ExecuteActivity(
+            a => a.WithdrawAsync(BankRequest.From(input, key)));
 
         // Deposit, and undo the withdrawal if it fails for good
         SetStep("Deposit");
         BankConfirmation deposit;
         try
         {
-            deposit = await Run(a => a.DepositAsync(BankRequest.To(input, key)));
+            deposit = await ExecuteActivity(a => a.DepositAsync(BankRequest.To(input, key)));
         }
         catch (ActivityFailureException e) when (!TemporalException.IsCanceledException(e))
         {
-            await Run(a => a.UndoWithdrawAsync(withdrawal));
+            await ExecuteActivity(a => a.UndoWithdrawAsync(withdrawal));
             throw new ApplicationFailureException(
                 Reason(e), "DepositFailed", nonRetryable: true);
         }
@@ -78,7 +79,7 @@ public class AccountTransferWorkflow
         // Send notification
         var result = new TransferResult(withdrawal.ConfirmationId, deposit.ConfirmationId);
         SetStep("Send notification");
-        await Run(a => a.SendNotificationAsync(result));
+        await ExecuteActivity(a => a.SendNotificationAsync(result));
         return result;
     }
 

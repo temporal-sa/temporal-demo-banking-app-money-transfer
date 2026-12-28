@@ -51,7 +51,7 @@ const SYNTAX: Record<CodeLanguage, Syntax> = {
       'execute_activity', 'wait_condition', 'defn', 'run', 'uuid4', 'payload_converter', 'info',
       'from_payload',
     ]),
-    domain: new Set([...ACTIVITY_NAMES, 'activity', 'updateProgress', 'updateProgressStatus']),
+    domain: new Set([...ACTIVITY_NAMES, 'execute_activity', 'execute_activity_no_arg', 'updateProgress', 'updateProgressStatus']),
   },
   go: {
     comment: '//',
@@ -120,7 +120,7 @@ const SYNTAX: Record<CodeLanguage, Syntax> = {
       'StartToCloseTimeout', 'RetryPolicy', 'InitialInterval', 'BackoffCoefficient',
       'MaximumInterval',
     ]),
-    domain: new Set([...ACTIVITY_NAMES, 'Run', 'RunAsync', 'UpdateProgressAsync']),
+    domain: new Set([...ACTIVITY_NAMES, 'ExecuteActivity', 'RunAsync', 'UpdateProgressAsync']),
   },
   ruby: {
     comment: '#',
@@ -134,7 +134,7 @@ const SYNTAX: Record<CodeLanguage, Syntax> = {
       'execute_activity', 'wait_condition', 'timeout', 'workflow_dynamic', 'workflow_raw_args',
       'new', 'merge', 'payload_converter', 'from_payload', 'uuid',
     ]),
-    domain: new Set([...ACTIVITY_NAMES, 'activity', 'execute', 'update_progress']),
+    domain: new Set([...ACTIVITY_NAMES, 'execute_activity', 'execute', 'update_progress']),
   },
   php: {
     comment: '//',
@@ -169,7 +169,7 @@ const SYNTAX: Record<CodeLanguage, Syntax> = {
       'retry_policy', 'builder', 'initial_interval', 'backoff_coefficient', 'maximum_interval',
       'build', 'from_secs', 'type_name', 'non_retryable', 'into', 'clone',
     ]),
-    domain: new Set([...ACTIVITY_NAMES, 'activity', 'account_transfer', 'activity_options', 'update_progress']),
+    domain: new Set([...ACTIVITY_NAMES, 'execute_activity', 'account_transfer', 'activity_options', 'update_progress']),
   },
 }
 

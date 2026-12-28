@@ -11,7 +11,7 @@ with workflow.unsafe.imports_passed_through():
         BankRequest,
         TransferInput,
         TransferResult,
-        activity,
+        execute_activity,
     )
 
 # The Workflow Type of the Bug in Workflow scenario. Both versions below run under it.
@@ -32,8 +32,8 @@ class AccountTransferWorkflowRecoverableFailure:
     async def run(self, input: TransferInput) -> TransferResult:
         idempotency_key = str(workflow.uuid4())
 
-        await activity(TransferActivities.validate, input)
-        withdrawal = await activity(
+        await execute_activity(TransferActivities.validate, input)
+        withdrawal = await execute_activity(
             TransferActivities.withdraw, BankRequest.withdrawal(input, idempotency_key)
         )
 
@@ -42,11 +42,13 @@ class AccountTransferWorkflowRecoverableFailure:
         if SIMULATE_BUG:
             raise RuntimeError("Simulated bug - fix me!")
 
-        deposit = await activity(
+        deposit = await execute_activity(
             TransferActivities.deposit, BankRequest.deposit(input, idempotency_key)
         )
-        result = TransferResult(withdrawal.confirmationId, deposit.confirmationId)
-        await activity(TransferActivities.send_notification, result)
+        result = TransferResult(
+            withdrawalId=withdrawal.confirmationId, depositId=deposit.confirmationId
+        )
+        await execute_activity(TransferActivities.send_notification, result)
         return result
 
 
@@ -61,14 +63,16 @@ class AccountTransferWorkflowRecoverableFailureFixed:
     async def run(self, input: TransferInput) -> TransferResult:
         idempotency_key = str(workflow.uuid4())
 
-        await activity(TransferActivities.validate, input)
-        withdrawal = await activity(
+        await execute_activity(TransferActivities.validate, input)
+        withdrawal = await execute_activity(
             TransferActivities.withdraw, BankRequest.withdrawal(input, idempotency_key)
         )
 
-        deposit = await activity(
+        deposit = await execute_activity(
             TransferActivities.deposit, BankRequest.deposit(input, idempotency_key)
         )
-        result = TransferResult(withdrawal.confirmationId, deposit.confirmationId)
-        await activity(TransferActivities.send_notification, result)
+        result = TransferResult(
+            withdrawalId=withdrawal.confirmationId, depositId=deposit.confirmationId
+        )
+        await execute_activity(TransferActivities.send_notification, result)
         return result

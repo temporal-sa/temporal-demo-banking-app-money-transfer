@@ -21,24 +21,26 @@ module Banking
   class AccountTransferWorkflowRecoverableFailure < Temporalio::Workflow::Definition
     include TransferSteps
 
-    Workflow = Temporalio::Workflow
-
     workflow_name 'AccountTransferWorkflowRecoverableFailure'
 
     def execute(input)
       idempotency_key = Workflow.random.uuid
 
-      activity(Activities::Validate, input)
-      withdrawal = activity(Activities::Withdraw, BankRequest.withdrawal(input, idempotency_key))
+      execute_activity(Activities::Validate, input)
+      withdrawal = execute_activity(
+        Activities::Withdraw, BankRequest.withdrawal(input, idempotency_key)
+      )
 
       # A plain Ruby exception fails the Workflow Task, not the Workflow, so
       # the transfer stays Running and Temporal retries the task until the code is fixed.
       raise 'Simulated bug - fix me!' if SIMULATE_BUG
 
-      deposit = activity(Activities::Deposit, BankRequest.deposit(input, idempotency_key))
+      deposit = execute_activity(
+        Activities::Deposit, BankRequest.deposit(input, idempotency_key)
+      )
       result = { 'withdrawalId' => withdrawal['confirmationId'],
                  'depositId' => deposit['confirmationId'] }
-      activity(Activities::SendNotification, result)
+      execute_activity(Activities::SendNotification, result)
       result
     end
   end
@@ -50,20 +52,22 @@ module Banking
   class AccountTransferWorkflowRecoverableFailureFixed < Temporalio::Workflow::Definition
     include TransferSteps
 
-    Workflow = Temporalio::Workflow
-
     workflow_name 'AccountTransferWorkflowRecoverableFailure'
 
     def execute(input)
       idempotency_key = Workflow.random.uuid
 
-      activity(Activities::Validate, input)
-      withdrawal = activity(Activities::Withdraw, BankRequest.withdrawal(input, idempotency_key))
+      execute_activity(Activities::Validate, input)
+      withdrawal = execute_activity(
+        Activities::Withdraw, BankRequest.withdrawal(input, idempotency_key)
+      )
 
-      deposit = activity(Activities::Deposit, BankRequest.deposit(input, idempotency_key))
+      deposit = execute_activity(
+        Activities::Deposit, BankRequest.deposit(input, idempotency_key)
+      )
       result = { 'withdrawalId' => withdrawal['confirmationId'],
                  'depositId' => deposit['confirmationId'] }
-      activity(Activities::SendNotification, result)
+      execute_activity(Activities::SendNotification, result)
       result
     end
   end

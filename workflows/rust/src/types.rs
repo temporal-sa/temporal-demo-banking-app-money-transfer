@@ -15,16 +15,16 @@ pub const TASK_QUEUE: &str = "MoneyTransfer";
 pub const STOP_TIMEOUT: Duration = Duration::from_secs(5);
 
 /// Runs an Activity with the options every Activity in this demo uses.
-#[allow(clippy::result_large_err, reason = "the SDK's own error type")]
-pub fn activity<W, A: ActivityDefinition>(
+#[expect(clippy::result_large_err, reason = "the SDK's own error type")]
+pub fn execute_activity<W, A: ActivityDefinition>(
     ctx: &WorkflowContext<W>,
-    activity: A,
+    definition: A,
     input: impl Into<A::Input>,
 ) -> impl Future<Output = Result<A::Output, ActivityExecutionError>> {
     // This demo uses Temporal's default Retry Policy. To adjust retries, set a RetryPolicy.
     // See https://docs.temporal.io/encyclopedia/retry-policies
     let options = ActivityOptions::start_to_close_timeout(Duration::from_secs(5));
-    ctx.execute_activity(activity, input, options)
+    ctx.execute_activity(definition, input, options)
 }
 
 const STEP: SearchAttributeKey<String> = SearchAttributeKey::keyword("Step");

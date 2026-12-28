@@ -25,8 +25,6 @@ public class AccountTransferWorkflowImpl implements AccountTransferWorkflow {
     private final TransferActivities activities =
             Workflow.newActivityStub(TransferActivities.class, ACTIVITY_OPTIONS);
 
-    private Boolean approved = null; // null until a bank employee decides
-
     @Override
     public TransferResult transfer(TransferInput input) {
         String idempotencyKey = Workflow.randomUUID().toString();
@@ -45,7 +43,8 @@ public class AccountTransferWorkflowImpl implements AccountTransferWorkflow {
                         "Approval not received within " + APPROVAL_SECONDS + " seconds", "ApprovalTimeout");
             }
             if (!approved) {
-                throw ApplicationFailure.newNonRetryableFailure("Transfer denied by a bank employee", "ApprovalDenied");
+                throw ApplicationFailure.newNonRetryableFailure(
+                        "Transfer denied by a bank employee", "ApprovalDenied");
             }
         }
 
@@ -60,7 +59,9 @@ public class AccountTransferWorkflowImpl implements AccountTransferWorkflow {
             deposit = activities.deposit(BankRequest.to(input, idempotencyKey));
         } catch (ActivityFailure e) {
             activities.undoWithdraw(withdrawal);
-            String reason = e.getCause() instanceof ApplicationFailure cause ? cause.getOriginalMessage() : e.getMessage();
+            String reason = e.getCause() instanceof ApplicationFailure cause
+                    ? cause.getOriginalMessage()
+                    : e.getMessage();
             throw ApplicationFailure.newNonRetryableFailure(reason, "DepositFailed");
         }
 
@@ -74,6 +75,8 @@ public class AccountTransferWorkflowImpl implements AccountTransferWorkflow {
     }
 
     // A bank employee's decision arrives as a Signal
+    private Boolean approved = null; // null until a bank employee decides
+
     @Override
     public void approveTransfer() {
         approved = true;

@@ -11,13 +11,14 @@ from temporalio.exceptions import ActivityError, ApplicationError, is_cancelled_
 
 with workflow.unsafe.imports_passed_through():
     from banking_workflows.activities import TransferActivities
-    # activity() runs each Activity with the START_TO_CLOSE timeout. Retries use
+    # execute_activity() runs each Activity with the START_TO_CLOSE timeout. Retries use
     # Temporal's default Retry Policy; see models.py.
     from banking_workflows.models import (
         BankRequest,
         TransferInput,
         TransferResult,
-        activity,
+        execute_activity,
+        execute_activity_no_arg,
     )
 
 APPROVAL_LIMIT = 1_000
@@ -50,18 +51,18 @@ class AccountTransferWorkflow:
 
         # Validate
         set_step("Validate")
-        await activity(TransferActivities.validate, input)
+        await execute_activity(TransferActivities.validate, input)
 
         # Large transfers wait for a bank employee's approval, before any money moves
         if input.amount > APPROVAL_LIMIT:
             set_step("Approval")
-            await activity(TransferActivities.register_approval, input)
+            await execute_activity(TransferActivities.register_approval, input)
             try:
                 await workflow.wait_condition(
                     lambda: self.decided, timeout=timedelta(seconds=APPROVAL_SECONDS)
                 )
             except asyncio.TimeoutError:
-                await activity(TransferActivities.remove_approval)
+                await execute_activity_no_arg(TransferActivities.remove_approval)
                 raise ApplicationError(
                     f"Approval not received within {APPROVAL_SECONDS} seconds",
                     type="ApprovalTimeout",
@@ -74,26 +75,28 @@ class AccountTransferWorkflow:
 
         # Withdraw
         set_step("Withdraw")
-        withdrawal = await activity(
+        withdrawal = await execute_activity(
             TransferActivities.withdraw, BankRequest.withdrawal(input, idempotency_key)
         )
 
         # Deposit, and undo the withdrawal if it fails for good
         set_step("Deposit")
         try:
-            deposit = await activity(
+            deposit = await execute_activity(
                 TransferActivities.deposit, BankRequest.deposit(input, idempotency_key)
             )
         except ActivityError as err:
             if is_cancelled_exception(err):
                 raise
-            await activity(TransferActivities.undo_withdraw, withdrawal)
+            await execute_activity(TransferActivities.undo_withdraw, withdrawal)
             raise ApplicationError(reason(err), type="DepositFailed", non_retryable=True)
 
         # Send notification
-        result = TransferResult(withdrawal.confirmationId, deposit.confirmationId)
+        result = TransferResult(
+            withdrawalId=withdrawal.confirmationId, depositId=deposit.confirmationId
+        )
         set_step("Send notification")
-        await activity(TransferActivities.send_notification, result)
+        await execute_activity(TransferActivities.send_notification, result)
         return result
 
 

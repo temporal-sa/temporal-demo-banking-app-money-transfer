@@ -116,8 +116,10 @@ func AccountTransferWorkflow(
 	}
 
 	// Send notification
-	result := TransferResult{WithdrawalID: withdrawal.ConfirmationID,
-		DepositID: deposit.ConfirmationID}
+	result := TransferResult{
+		WithdrawalID: withdrawal.ConfirmationID,
+		DepositID:    deposit.ConfirmationID,
+	}
 	if err := setStep(ctx, "Send notification"); err != nil {
 		return TransferResult{}, err
 	}

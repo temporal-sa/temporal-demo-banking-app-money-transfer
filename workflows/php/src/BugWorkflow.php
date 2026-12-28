@@ -43,7 +43,8 @@ final class AccountTransferWorkflowRecoverableFailure
 
         yield $this->activities->validate($input);
         $withdrawal = yield $this->activities->withdraw(
-            BankRequest::from($input, $idempotencyKey));
+            BankRequest::from($input, $idempotencyKey),
+        );
 
         // A PHP \Error fails the Workflow Task, not the Workflow, so the transfer
         // stays Running and Temporal retries the task until the code is fixed.
@@ -53,8 +54,10 @@ final class AccountTransferWorkflowRecoverableFailure
         }
 
         $deposit = yield $this->activities->deposit(BankRequest::to($input, $idempotencyKey));
-        $result = ['withdrawalId' => $withdrawal['confirmationId'],
-            'depositId' => $deposit['confirmationId']];
+        $result = [
+            'withdrawalId' => $withdrawal['confirmationId'],
+            'depositId' => $deposit['confirmationId'],
+        ];
         yield $this->activities->sendNotification($result);
         return $result;
     }
@@ -88,11 +91,14 @@ final class AccountTransferWorkflowRecoverableFailureFixed
 
         yield $this->activities->validate($input);
         $withdrawal = yield $this->activities->withdraw(
-            BankRequest::from($input, $idempotencyKey));
+            BankRequest::from($input, $idempotencyKey),
+        );
 
         $deposit = yield $this->activities->deposit(BankRequest::to($input, $idempotencyKey));
-        $result = ['withdrawalId' => $withdrawal['confirmationId'],
-            'depositId' => $deposit['confirmationId']];
+        $result = [
+            'withdrawalId' => $withdrawal['confirmationId'],
+            'depositId' => $deposit['confirmationId'],
+        ];
         yield $this->activities->sendNotification($result);
         return $result;
     }

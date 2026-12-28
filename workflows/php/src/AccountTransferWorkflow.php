@@ -65,7 +65,9 @@ final class AccountTransferWorkflow
             self::setStep('Approval');
             yield $this->activities->registerApproval($input);
             $decided = yield Workflow::awaitWithTimeout(
-                self::APPROVAL_SECONDS, fn() => $this->approved !== null);
+                self::APPROVAL_SECONDS,
+                fn() => $this->approved !== null,
+            );
             if (!$decided) {
                 yield $this->activities->removeApproval();
                 throw Failures::plain(new ApplicationFailure(
@@ -76,14 +78,18 @@ final class AccountTransferWorkflow
             }
             if (!$this->approved) {
                 throw Failures::plain(new ApplicationFailure(
-                    'Transfer denied by a bank employee', 'ApprovalDenied', true));
+                    'Transfer denied by a bank employee',
+                    'ApprovalDenied',
+                    true,
+                ));
             }
         }
 
         // Withdraw
         self::setStep('Withdraw');
         $withdrawal = yield $this->activities->withdraw(
-            BankRequest::from($input, $idempotencyKey));
+            BankRequest::from($input, $idempotencyKey),
+        );
 
         // Deposit, and undo the withdrawal if it fails for good
         self::setStep('Deposit');
@@ -95,12 +101,17 @@ final class AccountTransferWorkflow
             }
             yield $this->activities->undoWithdraw($withdrawal);
             throw Failures::plain(new ApplicationFailure(
-                self::reason($e), 'DepositFailed', true));
+                self::reason($e),
+                'DepositFailed',
+                true,
+            ));
         }
 
         // Send notification
-        $result = ['withdrawalId' => $withdrawal['confirmationId'],
-            'depositId' => $deposit['confirmationId']];
+        $result = [
+            'withdrawalId' => $withdrawal['confirmationId'],
+            'depositId' => $deposit['confirmationId'],
+        ];
         self::setStep('Send notification');
         yield $this->activities->sendNotification($result);
         return $result;

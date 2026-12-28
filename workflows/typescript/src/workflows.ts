@@ -92,7 +92,8 @@ export async function AccountTransferWorkflow(input: TransferInput): Promise<Tra
 
   // Send notification
   const result = {
-    withdrawalId: withdrawal.confirmationId, depositId: deposit.confirmationId,
+    withdrawalId: withdrawal.confirmationId,
+    depositId: deposit.confirmationId,
   };
   setStep('Send notification');
   await activities.sendNotification(result);

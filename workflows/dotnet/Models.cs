@@ -54,10 +54,11 @@ public static class Transfer
         new() { StartToCloseTimeout = TimeSpan.FromSeconds(5) };
 
     /// <summary>Runs an Activity from a Workflow, with the options above.</summary>
-    public static Task Run(Expression<Func<TransferActivities, Task>> call) =>
+    public static Task ExecuteActivity(Expression<Func<TransferActivities, Task>> call) =>
         Workflow.ExecuteActivityAsync(call, ActivityOptions);
 
     /// <summary>Runs an Activity that returns a value, with the options above.</summary>
-    public static Task<T> Run<T>(Expression<Func<TransferActivities, Task<T>>> call) =>
+    public static Task<T> ExecuteActivity<T>(
+        Expression<Func<TransferActivities, Task<T>>> call) =>
         Workflow.ExecuteActivityAsync(call, ActivityOptions);
 }
