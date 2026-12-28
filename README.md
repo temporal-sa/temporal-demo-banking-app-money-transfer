@@ -279,7 +279,7 @@ make ide WORKER=java     # Temporal, the app and the fake bank; no Worker contai
 | TypeScript | `workflows/typescript/src/worker.ts`, after `npm install` and `npm run build` | `cd workflows/typescript && npm install && npm run build && npm start` |
 | .NET | `workflows/dotnet/BankingWorker.csproj` | `cd workflows/dotnet && dotnet run` |
 | Ruby | `workflows/ruby/worker.rb`, after `bundle install`. Needs Ruby 3.4 or later | `cd workflows/ruby && bundle install && bundle exec ruby worker.rb` |
-| PHP | RoadRunner runs `worker.php`: start `rr serve -c .rr.yaml` in `workflows/php`, after `composer install`. `rr` must be on your `PATH`, because Bug in Workflow starts one more `rr` per queue | `cd workflows/php && composer install && rr serve -c .rr.yaml` |
+| PHP | RoadRunner runs `worker.php`: run `php serve.php` in `workflows/php`, after `composer install`. It starts `rr serve -c .rr.yaml` with the connection settings for a local server or Temporal Cloud. `rr` must be on your `PATH`, because `serve.php` starts it and Bug in Workflow starts one more `rr` per queue | `cd workflows/php && composer install && php serve.php` |
 | Rust | `workflows/rust/src/main.rs` (Cargo project) | `cd workflows/rust && cargo run --release` |
 
 Each needs that language's toolchain; see the versions under [Without Docker](#without-docker). Run one Worker at a time. Stop the stack with `make down`.

@@ -46,7 +46,7 @@ case "$WORKER" in
   java)       WORKER_CMD="cd workflows/java && gradle run --quiet --console=plain" ;;
   dotnet)     WORKER_CMD="cd workflows/dotnet && dotnet run -c Release" ;;
   ruby)       WORKER_CMD="cd workflows/ruby && bundle install --quiet && bundle exec ruby worker.rb" ;;
-  php)        WORKER_CMD="cd workflows/php && composer install --quiet && rr serve -c .rr.yaml" ;;
+  php)        WORKER_CMD="cd workflows/php && composer install --quiet && php serve.php" ;;
   rust)       WORKER_CMD="cd workflows/rust && cargo run --release" ;;
   *)
     echo "Unknown worker: $WORKER (supported: python, go, typescript, java, dotnet, ruby, php, rust)"

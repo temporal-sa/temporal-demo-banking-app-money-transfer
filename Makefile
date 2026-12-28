@@ -54,7 +54,7 @@ IDE_RUN_typescript = cd workflows/typescript && npm install && npm run build && 
 IDE_RUN_java       = cd workflows/java && gradle run   (main class banking.BankingWorker)
 IDE_RUN_dotnet     = cd workflows/dotnet && dotnet run   (Program.cs)
 IDE_RUN_ruby       = cd workflows/ruby && bundle install && bundle exec ruby worker.rb
-IDE_RUN_php        = cd workflows/php && composer install && rr serve -c .rr.yaml
+IDE_RUN_php        = cd workflows/php && composer install && php serve.php   (needs rr on PATH)
 IDE_RUN_rust       = cd workflows/rust && cargo run --release   (src/main.rs)
 
 ide: ## Start everything but the Worker, and publish the callback port, to run the Worker from your IDE
