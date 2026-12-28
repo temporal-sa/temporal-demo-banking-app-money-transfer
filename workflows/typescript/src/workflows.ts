@@ -12,7 +12,7 @@ import {
   uuid4,
 } from '@temporalio/workflow';
 import type { createActivities } from './activities';
-import type { TransferInput, TransferResult } from './types';
+import { BankRequest, type TransferInput, type TransferResult } from './types';
 
 /** The Task Queue used when TEMPORAL_TASK_QUEUE is not set. */
 export const TASK_QUEUE = 'MoneyTransfer';
@@ -68,23 +68,22 @@ export async function AccountTransferWorkflow(input: TransferInput): Promise<Tra
       );
     }
     if (!approved) {
-      throw ApplicationFailure.nonRetryable('Transfer denied by a bank employee', 'ApprovalDenied');
+      throw ApplicationFailure.nonRetryable(
+        'Transfer denied by a bank employee',
+        'ApprovalDenied',
+      );
     }
   }
 
   // Withdraw
   setStep('Withdraw');
-  const withdrawal = await activities.withdraw({
-    account: input.fromAccount,
-    amount: input.amount,
-    idempotencyKey,
-  });
+  const withdrawal = await activities.withdraw(BankRequest.from(input, idempotencyKey));
 
   // Deposit, and undo the withdrawal if it fails for good
   setStep('Deposit');
   let deposit;
   try {
-    deposit = await activities.deposit({ account: input.toAccount, amount: input.amount, idempotencyKey });
+    deposit = await activities.deposit(BankRequest.to(input, idempotencyKey));
   } catch (err) {
     if (!(err instanceof ActivityFailure) || isCancellation(err)) throw err;
     await activities.undoWithdraw(withdrawal);
@@ -92,7 +91,9 @@ export async function AccountTransferWorkflow(input: TransferInput): Promise<Tra
   }
 
   // Send notification
-  const result = { withdrawalId: withdrawal.confirmationId, depositId: deposit.confirmationId };
+  const result = {
+    withdrawalId: withdrawal.confirmationId, depositId: deposit.confirmationId,
+  };
   setStep('Send notification');
   await activities.sendNotification(result);
   return result;

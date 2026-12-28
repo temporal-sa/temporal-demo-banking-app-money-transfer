@@ -12,6 +12,21 @@ export interface BankRequest {
   idempotencyKey: string;
 }
 
+export const BankRequest = {
+  /** The withdrawal from the sender's account. */
+  from: (input: TransferInput, idempotencyKey: string): BankRequest => ({
+    account: input.fromAccount,
+    amount: input.amount,
+    idempotencyKey,
+  }),
+  /** The deposit into the receiver's account. */
+  to: (input: TransferInput, idempotencyKey: string): BankRequest => ({
+    account: input.toAccount,
+    amount: input.amount,
+    idempotencyKey,
+  }),
+};
+
 /** The bank's record of a withdraw, deposit or undo. */
 export interface BankConfirmation {
   confirmationId: string;

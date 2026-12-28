@@ -1,5 +1,5 @@
 import { proxyActivities, uuid4 } from '@temporalio/workflow';
-import type { TransferInput, TransferResult } from './types';
+import { BankRequest, type TransferInput, type TransferResult } from './types';
 import { activityOptions, type Activities } from './workflows';
 
 /** The Workflow Type of the Bug in Workflow scenario. Both versions below run under it. */
@@ -17,15 +17,13 @@ const activities = proxyActivities<Activities>(activityOptions);
  * fix" runs. bugWorkflowV1.ts and bugWorkflowV2.ts register each one under
  * BUG_WORKFLOW_TYPE.
  */
-export async function AccountTransferWorkflowRecoverableFailure(input: TransferInput): Promise<TransferResult> {
+export async function AccountTransferWorkflowRecoverableFailure(
+  input: TransferInput,
+): Promise<TransferResult> {
   const idempotencyKey = uuid4();
 
   await activities.validate(input);
-  const withdrawal = await activities.withdraw({
-    account: input.fromAccount,
-    amount: input.amount,
-    idempotencyKey,
-  });
+  const withdrawal = await activities.withdraw(BankRequest.from(input, idempotencyKey));
 
   // A plain Error fails the Workflow Task, not the Workflow, so the transfer
   // stays Running and Temporal retries the task until the code is fixed.
@@ -33,8 +31,10 @@ export async function AccountTransferWorkflowRecoverableFailure(input: TransferI
     throw new Error('Simulated bug - fix me!');
   }
 
-  const deposit = await activities.deposit({ account: input.toAccount, amount: input.amount, idempotencyKey });
-  const result = { withdrawalId: withdrawal.confirmationId, depositId: deposit.confirmationId };
+  const deposit = await activities.deposit(BankRequest.to(input, idempotencyKey));
+  const result = {
+    withdrawalId: withdrawal.confirmationId, depositId: deposit.confirmationId,
+  };
   await activities.sendNotification(result);
   return result;
 }
@@ -45,18 +45,18 @@ export async function AccountTransferWorkflowRecoverableFailure(input: TransferI
  * Task Queue. The new Worker replays the transfer's history (validate,
  * withdraw), which matches this code, and carries on with the deposit.
  */
-export async function AccountTransferWorkflowRecoverableFailureFixed(input: TransferInput): Promise<TransferResult> {
+export async function AccountTransferWorkflowRecoverableFailureFixed(
+  input: TransferInput,
+): Promise<TransferResult> {
   const idempotencyKey = uuid4();
 
   await activities.validate(input);
-  const withdrawal = await activities.withdraw({
-    account: input.fromAccount,
-    amount: input.amount,
-    idempotencyKey,
-  });
+  const withdrawal = await activities.withdraw(BankRequest.from(input, idempotencyKey));
 
-  const deposit = await activities.deposit({ account: input.toAccount, amount: input.amount, idempotencyKey });
-  const result = { withdrawalId: withdrawal.confirmationId, depositId: deposit.confirmationId };
+  const deposit = await activities.deposit(BankRequest.to(input, idempotencyKey));
+  const result = {
+    withdrawalId: withdrawal.confirmationId, depositId: deposit.confirmationId,
+  };
   await activities.sendNotification(result);
   return result;
 }
