@@ -1,5 +1,5 @@
-"""The Workflow and Activity inputs and outputs, and the settings both
-Workflows share.
+"""The Workflow and Activity inputs and outputs, and the settings and the
+Activity helper both Workflows share.
 
 The field names are the JSON names the app's server and the other languages'
 Workers use, so they are camelCase.
@@ -9,13 +9,25 @@ from __future__ import annotations
 
 from dataclasses import dataclass
 from datetime import timedelta
+from typing import Any, Awaitable, Callable, TypeVar
+
+from temporalio import workflow
 
 # The Task Queue used when TEMPORAL_TASK_QUEUE is not set.
 TASK_QUEUE = "MoneyTransfer"
 
+T = TypeVar("T")
+
 # This demo uses Temporal's default Retry Policy. To adjust retries, set a RetryPolicy.
 # See https://docs.temporal.io/encyclopedia/retry-policies
 START_TO_CLOSE = timedelta(seconds=5)
+
+
+def activity(fn: Callable[..., Awaitable[T]], *args: Any) -> Awaitable[T]:
+    """Runs an Activity from a Workflow with the options every Activity uses."""
+    return workflow.execute_activity_method(
+        fn, args=args, start_to_close_timeout=START_TO_CLOSE
+    )
 
 
 @dataclass
@@ -35,6 +47,16 @@ class BankRequest:
     account: str
     amount: float
     idempotencyKey: str
+
+    @classmethod
+    def withdrawal(cls, input: TransferInput, key: str) -> BankRequest:
+        """The withdrawal from the sender's account."""
+        return cls(account=input.fromAccount, amount=input.amount, idempotencyKey=key)
+
+    @classmethod
+    def deposit(cls, input: TransferInput, key: str) -> BankRequest:
+        """The deposit into the receiver's account."""
+        return cls(account=input.toAccount, amount=input.amount, idempotencyKey=key)
 
 
 @dataclass

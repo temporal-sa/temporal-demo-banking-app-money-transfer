@@ -8,10 +8,10 @@ from temporalio import workflow
 with workflow.unsafe.imports_passed_through():
     from banking_workflows.activities import TransferActivities
     from banking_workflows.models import (
-        START_TO_CLOSE,
         BankRequest,
         TransferInput,
         TransferResult,
+        activity,
     )
 
 # The Workflow Type of the Bug in Workflow scenario. Both versions below run under it.
@@ -32,13 +32,9 @@ class AccountTransferWorkflowRecoverableFailure:
     async def run(self, input: TransferInput) -> TransferResult:
         idempotency_key = str(workflow.uuid4())
 
-        await workflow.execute_activity_method(
-            TransferActivities.validate, input, start_to_close_timeout=START_TO_CLOSE
-        )
-        withdrawal = await workflow.execute_activity_method(
-            TransferActivities.withdraw,
-            BankRequest(account=input.fromAccount, amount=input.amount, idempotencyKey=idempotency_key),
-            start_to_close_timeout=START_TO_CLOSE,
+        await activity(TransferActivities.validate, input)
+        withdrawal = await activity(
+            TransferActivities.withdraw, BankRequest.withdrawal(input, idempotency_key)
         )
 
         # A plain Python exception fails the Workflow Task, not the Workflow, so
@@ -46,17 +42,11 @@ class AccountTransferWorkflowRecoverableFailure:
         if SIMULATE_BUG:
             raise RuntimeError("Simulated bug - fix me!")
 
-        deposit = await workflow.execute_activity_method(
-            TransferActivities.deposit,
-            BankRequest(account=input.toAccount, amount=input.amount, idempotencyKey=idempotency_key),
-            start_to_close_timeout=START_TO_CLOSE,
+        deposit = await activity(
+            TransferActivities.deposit, BankRequest.deposit(input, idempotency_key)
         )
-        result = TransferResult(
-            withdrawalId=withdrawal.confirmationId, depositId=deposit.confirmationId
-        )
-        await workflow.execute_activity_method(
-            TransferActivities.send_notification, result, start_to_close_timeout=START_TO_CLOSE
-        )
+        result = TransferResult(withdrawal.confirmationId, deposit.confirmationId)
+        await activity(TransferActivities.send_notification, result)
         return result
 
 
@@ -71,24 +61,14 @@ class AccountTransferWorkflowRecoverableFailureFixed:
     async def run(self, input: TransferInput) -> TransferResult:
         idempotency_key = str(workflow.uuid4())
 
-        await workflow.execute_activity_method(
-            TransferActivities.validate, input, start_to_close_timeout=START_TO_CLOSE
-        )
-        withdrawal = await workflow.execute_activity_method(
-            TransferActivities.withdraw,
-            BankRequest(account=input.fromAccount, amount=input.amount, idempotencyKey=idempotency_key),
-            start_to_close_timeout=START_TO_CLOSE,
+        await activity(TransferActivities.validate, input)
+        withdrawal = await activity(
+            TransferActivities.withdraw, BankRequest.withdrawal(input, idempotency_key)
         )
 
-        deposit = await workflow.execute_activity_method(
-            TransferActivities.deposit,
-            BankRequest(account=input.toAccount, amount=input.amount, idempotencyKey=idempotency_key),
-            start_to_close_timeout=START_TO_CLOSE,
+        deposit = await activity(
+            TransferActivities.deposit, BankRequest.deposit(input, idempotency_key)
         )
-        result = TransferResult(
-            withdrawalId=withdrawal.confirmationId, depositId=deposit.confirmationId
-        )
-        await workflow.execute_activity_method(
-            TransferActivities.send_notification, result, start_to_close_timeout=START_TO_CLOSE
-        )
+        result = TransferResult(withdrawal.confirmationId, deposit.confirmationId)
+        await activity(TransferActivities.send_notification, result)
         return result

@@ -11,13 +11,13 @@ from temporalio.exceptions import ActivityError, ApplicationError, is_cancelled_
 
 with workflow.unsafe.imports_passed_through():
     from banking_workflows.activities import TransferActivities
-    # START_TO_CLOSE is every Activity's timeout. Retries use Temporal's
-    # default Retry Policy; see models.py.
+    # activity() runs each Activity with the START_TO_CLOSE timeout. Retries use
+    # Temporal's default Retry Policy; see models.py.
     from banking_workflows.models import (
-        START_TO_CLOSE,
         BankRequest,
         TransferInput,
         TransferResult,
+        activity,
     )
 
 APPROVAL_LIMIT = 1_000
@@ -31,11 +31,11 @@ class AccountTransferWorkflow:
     """Moves money from one account to another. Every scenario but Bug in
     Workflow runs it: the bank decides whether a step fails."""
 
+    # A bank employee's decision arrives as a Signal
     def __init__(self) -> None:
         self.decided = False
         self.approved = False
 
-    # A bank employee's decision arrives as a Signal
     @workflow.signal(name="approveTransfer")
     def approve_transfer(self) -> None:
         self.decided, self.approved = True, True
@@ -50,24 +50,18 @@ class AccountTransferWorkflow:
 
         # Validate
         set_step("Validate")
-        await workflow.execute_activity_method(
-            TransferActivities.validate, input, start_to_close_timeout=START_TO_CLOSE
-        )
+        await activity(TransferActivities.validate, input)
 
         # Large transfers wait for a bank employee's approval, before any money moves
         if input.amount > APPROVAL_LIMIT:
             set_step("Approval")
-            await workflow.execute_activity_method(
-                TransferActivities.register_approval, input, start_to_close_timeout=START_TO_CLOSE
-            )
+            await activity(TransferActivities.register_approval, input)
             try:
                 await workflow.wait_condition(
                     lambda: self.decided, timeout=timedelta(seconds=APPROVAL_SECONDS)
                 )
             except asyncio.TimeoutError:
-                await workflow.execute_activity_method(
-                    TransferActivities.remove_approval, start_to_close_timeout=START_TO_CLOSE
-                )
+                await activity(TransferActivities.remove_approval)
                 raise ApplicationError(
                     f"Approval not received within {APPROVAL_SECONDS} seconds",
                     type="ApprovalTimeout",
@@ -80,36 +74,26 @@ class AccountTransferWorkflow:
 
         # Withdraw
         set_step("Withdraw")
-        withdrawal = await workflow.execute_activity_method(
-            TransferActivities.withdraw,
-            BankRequest(account=input.fromAccount, amount=input.amount, idempotencyKey=idempotency_key),
-            start_to_close_timeout=START_TO_CLOSE,
+        withdrawal = await activity(
+            TransferActivities.withdraw, BankRequest.withdrawal(input, idempotency_key)
         )
 
         # Deposit, and undo the withdrawal if it fails for good
         set_step("Deposit")
         try:
-            deposit = await workflow.execute_activity_method(
-                TransferActivities.deposit,
-                BankRequest(account=input.toAccount, amount=input.amount, idempotencyKey=idempotency_key),
-                start_to_close_timeout=START_TO_CLOSE,
+            deposit = await activity(
+                TransferActivities.deposit, BankRequest.deposit(input, idempotency_key)
             )
         except ActivityError as err:
             if is_cancelled_exception(err):
                 raise
-            await workflow.execute_activity_method(
-                TransferActivities.undo_withdraw, withdrawal, start_to_close_timeout=START_TO_CLOSE
-            )
+            await activity(TransferActivities.undo_withdraw, withdrawal)
             raise ApplicationError(reason(err), type="DepositFailed", non_retryable=True)
 
         # Send notification
-        result = TransferResult(
-            withdrawalId=withdrawal.confirmationId, depositId=deposit.confirmationId
-        )
+        result = TransferResult(withdrawal.confirmationId, deposit.confirmationId)
         set_step("Send notification")
-        await workflow.execute_activity_method(
-            TransferActivities.send_notification, result, start_to_close_timeout=START_TO_CLOSE
-        )
+        await activity(TransferActivities.send_notification, result)
         return result
 
 
