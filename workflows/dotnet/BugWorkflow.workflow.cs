@@ -1,4 +1,5 @@
 using Temporalio.Workflows;
+using static Banking.Transfer;
 
 namespace Banking;
 
@@ -18,12 +19,10 @@ public class AccountTransferWorkflowRecoverableFailure
     [WorkflowRun]
     public async Task<TransferResult> RunAsync(TransferInput input)
     {
-        var options = Transfer.ActivityOptions;
         var idempotencyKey = Workflow.NewGuid().ToString();
 
-        await Workflow.ExecuteActivityAsync((TransferActivities a) => a.ValidateAsync(input), options);
-        var withdrawal = await Workflow.ExecuteActivityAsync(
-            (TransferActivities a) => a.WithdrawAsync(new(input.FromAccount, input.Amount, idempotencyKey)), options);
+        await Run(a => a.ValidateAsync(input));
+        var withdrawal = await Run(a => a.WithdrawAsync(BankRequest.From(input, idempotencyKey)));
 
         // An exception that isn't a Temporal failure fails the Workflow Task, not
         // the Workflow, so the transfer stays Running and Temporal retries the
@@ -33,10 +32,9 @@ public class AccountTransferWorkflowRecoverableFailure
             throw new InvalidOperationException("Simulated bug - fix me!");
         }
 
-        var deposit = await Workflow.ExecuteActivityAsync(
-            (TransferActivities a) => a.DepositAsync(new(input.ToAccount, input.Amount, idempotencyKey)), options);
+        var deposit = await Run(a => a.DepositAsync(BankRequest.To(input, idempotencyKey)));
         var result = new TransferResult(withdrawal.ConfirmationId, deposit.ConfirmationId);
-        await Workflow.ExecuteActivityAsync((TransferActivities a) => a.SendNotificationAsync(result), options);
+        await Run(a => a.SendNotificationAsync(result));
         return result;
     }
 }
@@ -53,17 +51,14 @@ public class AccountTransferWorkflowRecoverableFailureFixed
     [WorkflowRun]
     public async Task<TransferResult> RunAsync(TransferInput input)
     {
-        var options = Transfer.ActivityOptions;
         var idempotencyKey = Workflow.NewGuid().ToString();
 
-        await Workflow.ExecuteActivityAsync((TransferActivities a) => a.ValidateAsync(input), options);
-        var withdrawal = await Workflow.ExecuteActivityAsync(
-            (TransferActivities a) => a.WithdrawAsync(new(input.FromAccount, input.Amount, idempotencyKey)), options);
+        await Run(a => a.ValidateAsync(input));
+        var withdrawal = await Run(a => a.WithdrawAsync(BankRequest.From(input, idempotencyKey)));
 
-        var deposit = await Workflow.ExecuteActivityAsync(
-            (TransferActivities a) => a.DepositAsync(new(input.ToAccount, input.Amount, idempotencyKey)), options);
+        var deposit = await Run(a => a.DepositAsync(BankRequest.To(input, idempotencyKey)));
         var result = new TransferResult(withdrawal.ConfirmationId, deposit.ConfirmationId);
-        await Workflow.ExecuteActivityAsync((TransferActivities a) => a.SendNotificationAsync(result), options);
+        await Run(a => a.SendNotificationAsync(result));
         return result;
     }
 }

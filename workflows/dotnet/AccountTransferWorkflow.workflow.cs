@@ -1,6 +1,7 @@
 using Temporalio.Common;
 using Temporalio.Exceptions;
 using Temporalio.Workflows;
+using static Banking.Transfer;
 
 namespace Banking;
 
@@ -29,21 +30,20 @@ public class AccountTransferWorkflow
     [WorkflowRun]
     public async Task<TransferResult> RunAsync(TransferInput input)
     {
-        var options = Transfer.ActivityOptions;
         var idempotencyKey = Workflow.NewGuid().ToString();
 
         // Validate
         SetStep("Validate");
-        await Workflow.ExecuteActivityAsync((TransferActivities a) => a.ValidateAsync(input), options);
+        await Run(a => a.ValidateAsync(input));
 
         // Large transfers wait for a bank employee's approval, before any money moves
         if (input.Amount > ApprovalLimit)
         {
             SetStep("Approval");
-            await Workflow.ExecuteActivityAsync((TransferActivities a) => a.RegisterApprovalAsync(input), options);
+            await Run(a => a.RegisterApprovalAsync(input));
             if (!await Workflow.WaitConditionAsync(() => decided, TimeSpan.FromSeconds(ApprovalSeconds)))
             {
-                await Workflow.ExecuteActivityAsync((TransferActivities a) => a.RemoveApprovalAsync(), options);
+                await Run(a => a.RemoveApprovalAsync());
                 throw new ApplicationFailureException(
                     $"Approval not received within {ApprovalSeconds} seconds", "ApprovalTimeout", nonRetryable: true);
             }
@@ -56,27 +56,25 @@ public class AccountTransferWorkflow
 
         // Withdraw
         SetStep("Withdraw");
-        var withdrawal = await Workflow.ExecuteActivityAsync(
-            (TransferActivities a) => a.WithdrawAsync(new(input.FromAccount, input.Amount, idempotencyKey)), options);
+        var withdrawal = await Run(a => a.WithdrawAsync(BankRequest.From(input, idempotencyKey)));
 
         // Deposit, and undo the withdrawal if it fails for good
         SetStep("Deposit");
         BankConfirmation deposit;
         try
         {
-            deposit = await Workflow.ExecuteActivityAsync(
-                (TransferActivities a) => a.DepositAsync(new(input.ToAccount, input.Amount, idempotencyKey)), options);
+            deposit = await Run(a => a.DepositAsync(BankRequest.To(input, idempotencyKey)));
         }
         catch (ActivityFailureException e) when (!TemporalException.IsCanceledException(e))
         {
-            await Workflow.ExecuteActivityAsync((TransferActivities a) => a.UndoWithdrawAsync(withdrawal), options);
+            await Run(a => a.UndoWithdrawAsync(withdrawal));
             throw new ApplicationFailureException(Reason(e), "DepositFailed", nonRetryable: true);
         }
 
         // Send notification
         var result = new TransferResult(withdrawal.ConfirmationId, deposit.ConfirmationId);
         SetStep("Send notification");
-        await Workflow.ExecuteActivityAsync((TransferActivities a) => a.SendNotificationAsync(result), options);
+        await Run(a => a.SendNotificationAsync(result));
         return result;
     }
 
