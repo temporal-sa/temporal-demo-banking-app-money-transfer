@@ -45,7 +45,7 @@ func AccountTransferWorkflow(ctx workflow.Context, input TransferInput) (Transfe
 	idempotencyKey := newIdempotencyKey(ctx)
 
 	// Validate
-	setStep(ctx, "Validate")
+	setStep(ctx, "Validate") // Sets the Step Search Attribute for Temporal Advanced Visibility
 	if err := workflow.ExecuteActivity(ctx, a.Validate, input).Get(ctx, nil); err != nil {
 		return TransferResult{}, err
 	}
@@ -101,7 +101,7 @@ func AccountTransferWorkflow(ctx workflow.Context, input TransferInput) (Transfe
 	return result, nil
 }
 
-// Helpers
+// Helpers, including setStep
 
 // withdrawRequest is the bank request that takes the money from the sender.
 func withdrawRequest(input TransferInput, idempotencyKey string) BankRequest {

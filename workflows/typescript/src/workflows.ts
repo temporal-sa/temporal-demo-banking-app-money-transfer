@@ -45,7 +45,7 @@ export async function AccountTransferWorkflow(input: TransferInput): Promise<Tra
   const idempotencyKey = uuid4();
 
   // Validate
-  setStep('Validate');
+  setStep('Validate'); // Sets the Step Search Attribute for Temporal Advanced Visibility
   await activities.validate(input);
 
   // Large transfers wait for a bank employee's approval, before any money moves
@@ -84,7 +84,7 @@ export async function AccountTransferWorkflow(input: TransferInput): Promise<Tra
   return result;
 }
 
-// Helpers
+// Helpers, including setStep
 
 /** Records the step in the Step Search Attribute, so it can be filtered on in the Temporal UI. */
 function setStep(step: string): void {

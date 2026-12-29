@@ -32,7 +32,7 @@ class AccountTransferWorkflow:
         idempotency_key = str(workflow.uuid4())
 
         # Validate
-        set_step("Validate")
+        set_step("Validate")  # Sets the Step Search Attribute for Temporal Advanced Visibility
         await execute_activity(TransferActivities.validate, input)
 
         # Large transfers wait for a bank employee's approval, before any money moves
@@ -68,7 +68,7 @@ class AccountTransferWorkflow:
         await execute_activity(TransferActivities.send_notification, result)
         return result
 
-    # A bank employee's decision arrives as a Signal. Helpers are below.
+    # A bank employee's decision arrives as a Signal. Helpers, including set_step, are below.
     def __init__(self) -> None:
         self.decided = False
         self.approved = False

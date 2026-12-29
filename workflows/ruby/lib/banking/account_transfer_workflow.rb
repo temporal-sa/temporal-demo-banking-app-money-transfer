@@ -27,7 +27,7 @@ module Banking
       idempotency_key = Workflow.random.uuid
 
       # Validate
-      set_step('Validate')
+      set_step('Validate') # Sets the Step Search Attribute for Temporal Advanced Visibility
       execute_activity(Activities::Validate, input)
 
       # Large transfers wait for a bank employee's approval, before any money moves
@@ -68,7 +68,7 @@ module Banking
       result
     end
 
-    # A bank employee's decision arrives as a Signal. Helpers are below.
+    # A bank employee's decision arrives as a Signal. Helpers, including set_step, are below.
     def initialize
       super
       @approved = nil # nil until a bank employee decides

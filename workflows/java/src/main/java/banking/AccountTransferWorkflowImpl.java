@@ -31,7 +31,7 @@ public class AccountTransferWorkflowImpl implements AccountTransferWorkflow {
         String idempotencyKey = Workflow.randomUUID().toString();
 
         // Validate
-        setStep("Validate");
+        setStep("Validate"); // Sets the Step Search Attribute for Temporal Advanced Visibility
         activities.validate(input);
 
         // Large transfers wait for a bank employee's approval, before any money moves
@@ -69,7 +69,7 @@ public class AccountTransferWorkflowImpl implements AccountTransferWorkflow {
         return result;
     }
 
-    // A bank employee's decision arrives as a Signal. Helpers are below.
+    // A bank employee's decision arrives as a Signal. Helpers, including setStep, are below.
     private Boolean approved = null; // null until a bank employee decides
 
     @Override

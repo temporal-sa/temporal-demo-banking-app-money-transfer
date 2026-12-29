@@ -44,7 +44,7 @@ final class AccountTransferWorkflow
         $idempotencyKey = (yield Workflow::uuid4())->toString();
 
         // Validate
-        self::setStep('Validate');
+        self::setStep('Validate'); // Sets the Step Search Attribute for Temporal Advanced Visibility
         yield $this->activities->validate($input);
 
         // Large transfers wait for a bank employee's approval, before any money moves
@@ -86,7 +86,7 @@ final class AccountTransferWorkflow
         return $result;
     }
 
-    // A bank employee's decision arrives as a Signal. Helpers are below.
+    // A bank employee's decision arrives as a Signal. Helpers, including setStep, are below.
     private ?bool $approved = null; // null until a bank employee decides
 
     #[SignalMethod(name: 'approveTransfer')]

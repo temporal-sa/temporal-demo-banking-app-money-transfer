@@ -26,7 +26,7 @@ public class AccountTransferWorkflow
         var key = Workflow.NewGuid().ToString(); // the bank's idempotency key
 
         // Validate
-        SetStep("Validate");
+        SetStep("Validate"); // Sets the Step Search Attribute for Temporal Advanced Visibility
         await ExecuteActivity(a => a.ValidateAsync(input));
 
         // Large transfers wait for a bank employee's approval, before any money moves
@@ -71,7 +71,7 @@ public class AccountTransferWorkflow
         return result;
     }
 
-    // A bank employee's decision arrives as a Signal. Helpers are below.
+    // A bank employee's decision arrives as a Signal. Helpers, including SetStep, are below.
     private bool decided;
     private bool approved;
 

@@ -26,7 +26,7 @@ impl AccountTransferWorkflow {
         let idempotency_key = new_idempotency_key(ctx);
 
         // Validate
-        set_step(ctx, "Validate");
+        set_step(ctx, "Validate"); // Sets the Step Search Attribute for Temporal Advanced Visibility
         execute_activity(ctx, Activities::validate, input.clone()).await?;
 
         // Large transfers wait for a bank employee's approval, before any money moves
@@ -77,7 +77,7 @@ impl AccountTransferWorkflow {
         Ok(result)
     }
 
-    // A bank employee's decision arrives as a Signal. Helpers are below.
+    // A bank employee's decision arrives as a Signal. Helpers, including set_step, are below.
     #[signal(name = "approveTransfer")]
     pub fn approve_transfer(&mut self, _ctx: &mut SyncWorkflowContext<Self>) {
         self.decided = true;
