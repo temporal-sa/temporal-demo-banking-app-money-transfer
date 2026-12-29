@@ -262,9 +262,22 @@ For the Go Worker, `make test` skips the tests that start a Temporal dev server;
 
 In `make dev`, a save under `server/` rebuilds and restarts the server in a few seconds, which forgets every browser's session, and Vite reloads the app. Use the app on :5173: the copy on :8000 is the one built into the server. The Worker doesn't reload. Restart the Python Worker after an edit with `docker compose restart worker-python`, and rebuild the others with `make worker WORKER=<language>`.
 
-### Run a Worker from your IDE
+### Walk through the code in your IDE
 
-To step through Workflow code, or to fix the Bug in Workflow code by hand as the SA demo certification does, run the Worker from your IDE and everything else in Docker:
+Each language keeps its Workflow and Activity code in these files:
+
+| Language | Transfer Workflow | Bug in Workflow Workflow | Activities |
+|---|---|---|---|
+| Java | `workflows/java/src/main/java/banking/AccountTransferWorkflowImpl.java` | `AccountTransferWorkflowRecoverableFailureImpl.java` (v1) and `AccountTransferWorkflowRecoverableFailureFixedImpl.java` (v2), same folder | `TransferActivitiesImpl.java`, same folder |
+| Go | `workflows/go/transfer/workflow.go` | `workflows/go/transfer/bugworkflow.go` | `workflows/go/transfer/activities.go` |
+| Python | `workflows/python/src/banking_workflows/account_transfer_workflow.py` | `workflows/python/src/banking_workflows/bug_workflow.py` | `workflows/python/src/banking_workflows/activities.py` |
+| TypeScript | `workflows/typescript/src/workflows.ts` | `workflows/typescript/src/bugWorkflow.ts` | `workflows/typescript/src/activities.ts` |
+| .NET | `workflows/dotnet/AccountTransferWorkflow.workflow.cs` | `workflows/dotnet/BugWorkflow.workflow.cs` | `workflows/dotnet/TransferActivities.cs` |
+| Ruby | `workflows/ruby/lib/banking/account_transfer_workflow.rb` | `workflows/ruby/lib/banking/bug_workflow.rb` | `workflows/ruby/lib/banking/activities.rb` |
+| PHP | `workflows/php/src/AccountTransferWorkflow.php` | `workflows/php/src/BugWorkflow.php` | `workflows/php/src/TransferActivities.php` |
+| Rust | `workflows/rust/src/workflow.rs` | `workflows/rust/src/bug_workflow.rs` | `workflows/rust/src/activities.rs` |
+
+To step through this code, or to fix the Bug in Workflow code by hand as the SA demo certification does, run the Worker from your IDE and everything else in Docker:
 
 ```bash
 make ide WORKER=java     # Temporal, the app and the fake bank; no Worker container
