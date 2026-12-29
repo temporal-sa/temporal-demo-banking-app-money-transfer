@@ -24,8 +24,7 @@ public class AccountTransferWorkflowImpl implements AccountTransferWorkflow {
             .setStartToCloseTimeout(Duration.ofSeconds(5))
             .build();
 
-    private final TransferActivities activities =
-            Workflow.newActivityStub(TransferActivities.class, ACTIVITY_OPTIONS);
+    private final TransferActivities activities = Workflow.newActivityStub(TransferActivities.class, ACTIVITY_OPTIONS);
 
     @Override
     public TransferResult transfer(TransferInput input) {
@@ -45,8 +44,7 @@ public class AccountTransferWorkflowImpl implements AccountTransferWorkflow {
                         "Approval not received within " + APPROVAL_SECONDS + " seconds", "ApprovalTimeout");
             }
             if (!approved) {
-                throw ApplicationFailure.newNonRetryableFailure(
-                        "Transfer denied by a bank employee", "ApprovalDenied");
+                throw ApplicationFailure.newNonRetryableFailure("Transfer denied by a bank employee", "ApprovalDenied");
             }
         }
 
@@ -68,7 +66,6 @@ public class AccountTransferWorkflowImpl implements AccountTransferWorkflow {
         TransferResult result = TransferResult.of(withdrawal, deposit);
         setStep("Send notification");
         activities.sendNotification(result);
-
         return result;
     }
 

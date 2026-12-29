@@ -25,7 +25,7 @@ build-backend = "hatchling.build"
 packages = ["src/banking_workflows"]
 
 [tool.ruff]
-line-length = 100
+line-length = 120
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"

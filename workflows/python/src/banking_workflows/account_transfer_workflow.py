@@ -10,40 +10,22 @@ from temporalio.exceptions import ActivityError, ApplicationError, is_cancelled_
 
 with workflow.unsafe.imports_passed_through():
     from banking_workflows.activities import TransferActivities
-
-    # execute_activity() runs each Activity with the START_TO_CLOSE timeout. Retries use
-    # Temporal's default Retry Policy; see models.py.
-    from banking_workflows.models import (
-        BankRequest,
-        TransferInput,
-        TransferResult,
-        execute_activity,
-        execute_activity_no_arg,
-    )
+    from banking_workflows.models import BankRequest, TransferInput, TransferResult
 
 APPROVAL_LIMIT = 1_000
 APPROVAL_SECONDS = 30
 
 STEP = SearchAttributeKey.for_keyword("Step")
 
+# This demo uses Temporal's default Retry Policy. To adjust retries, set a RetryPolicy.
+# See https://docs.temporal.io/encyclopedia/retry-policies
+START_TO_CLOSE = timedelta(seconds=5)
+
 
 @workflow.defn
 class AccountTransferWorkflow:
     """Moves money from one account to another. Every scenario but Bug in
     Workflow runs it: the bank decides whether a step fails."""
-
-    # A bank employee's decision arrives as a Signal
-    def __init__(self) -> None:
-        self.decided = False
-        self.approved = False
-
-    @workflow.signal(name="approveTransfer")
-    def approve_transfer(self) -> None:
-        self.decided, self.approved = True, True
-
-    @workflow.signal(name="denyTransfer")
-    def deny_transfer(self) -> None:
-        self.decided, self.approved = True, False
 
     @workflow.run
     async def run(self, input: TransferInput) -> TransferResult:
@@ -58,33 +40,22 @@ class AccountTransferWorkflow:
             set_step("Approval")
             await execute_activity(TransferActivities.register_approval, input)
             try:
-                await workflow.wait_condition(
-                    lambda: self.decided, timeout=timedelta(seconds=APPROVAL_SECONDS)
-                )
+                await workflow.wait_condition(lambda: self.decided, timeout=timedelta(seconds=APPROVAL_SECONDS))
             except TimeoutError:
-                await execute_activity_no_arg(TransferActivities.remove_approval)
-                raise ApplicationError(
-                    f"Approval not received within {APPROVAL_SECONDS} seconds",
-                    type="ApprovalTimeout",
-                    non_retryable=True,
-                )
+                await execute_activity(TransferActivities.remove_approval)
+                message = f"Approval not received within {APPROVAL_SECONDS} seconds"
+                raise ApplicationError(message, type="ApprovalTimeout", non_retryable=True)
             if not self.approved:
-                raise ApplicationError(
-                    "Transfer denied by a bank employee", type="ApprovalDenied", non_retryable=True
-                )
+                raise ApplicationError("Transfer denied by a bank employee", type="ApprovalDenied", non_retryable=True)
 
         # Withdraw
         set_step("Withdraw")
-        withdrawal = await execute_activity(
-            TransferActivities.withdraw, BankRequest.withdrawal(input, idempotency_key)
-        )
+        withdrawal = await execute_activity(TransferActivities.withdraw, BankRequest.withdrawal(input, idempotency_key))
 
         # Deposit, and undo the withdrawal if it fails for good
         set_step("Deposit")
         try:
-            deposit = await execute_activity(
-                TransferActivities.deposit, BankRequest.deposit(input, idempotency_key)
-            )
+            deposit = await execute_activity(TransferActivities.deposit, BankRequest.deposit(input, idempotency_key))
         except ActivityError as err:
             if is_cancelled_exception(err):
                 raise
@@ -92,12 +63,28 @@ class AccountTransferWorkflow:
             raise ApplicationError(reason(err), type="DepositFailed", non_retryable=True)
 
         # Send notification
-        result = TransferResult(
-            withdrawalId=withdrawal.confirmationId, depositId=deposit.confirmationId
-        )
+        result = TransferResult(withdrawalId=withdrawal.confirmationId, depositId=deposit.confirmationId)
         set_step("Send notification")
         await execute_activity(TransferActivities.send_notification, result)
         return result
+
+    # A bank employee's decision arrives as a Signal
+    def __init__(self) -> None:
+        self.decided = False
+        self.approved = False
+
+    @workflow.signal(name="approveTransfer")
+    def approve_transfer(self) -> None:
+        self.decided, self.approved = True, True
+
+    @workflow.signal(name="denyTransfer")
+    def deny_transfer(self) -> None:
+        self.decided, self.approved = True, False
+
+
+def execute_activity(activity, *args):
+    """Runs an Activity with the options every Activity in this demo uses."""
+    return workflow.execute_activity_method(activity, args=args, start_to_close_timeout=START_TO_CLOSE)
 
 
 def set_step(step: str) -> None:

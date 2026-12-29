@@ -5,14 +5,11 @@ from __future__ import annotations
 
 from temporalio import workflow
 
+from banking_workflows.account_transfer_workflow import execute_activity
+
 with workflow.unsafe.imports_passed_through():
     from banking_workflows.activities import TransferActivities
-    from banking_workflows.models import (
-        BankRequest,
-        TransferInput,
-        TransferResult,
-        execute_activity,
-    )
+    from banking_workflows.models import BankRequest, TransferInput, TransferResult
 
 # The Workflow Type of the Bug in Workflow scenario. Both versions below run under it.
 BUG_WORKFLOW_TYPE = "AccountTransferWorkflowRecoverableFailure"
@@ -33,21 +30,15 @@ class AccountTransferWorkflowRecoverableFailure:
         idempotency_key = str(workflow.uuid4())
 
         await execute_activity(TransferActivities.validate, input)
-        withdrawal = await execute_activity(
-            TransferActivities.withdraw, BankRequest.withdrawal(input, idempotency_key)
-        )
+        withdrawal = await execute_activity(TransferActivities.withdraw, BankRequest.withdrawal(input, idempotency_key))
 
         # A plain Python exception fails the Workflow Task, not the Workflow, so
         # the transfer stays Running and Temporal retries the task until the code is fixed.
         if SIMULATE_BUG:
             raise RuntimeError("Simulated bug - fix me!")
 
-        deposit = await execute_activity(
-            TransferActivities.deposit, BankRequest.deposit(input, idempotency_key)
-        )
-        result = TransferResult(
-            withdrawalId=withdrawal.confirmationId, depositId=deposit.confirmationId
-        )
+        deposit = await execute_activity(TransferActivities.deposit, BankRequest.deposit(input, idempotency_key))
+        result = TransferResult(withdrawalId=withdrawal.confirmationId, depositId=deposit.confirmationId)
         await execute_activity(TransferActivities.send_notification, result)
         return result
 
@@ -64,15 +55,9 @@ class AccountTransferWorkflowRecoverableFailureFixed:
         idempotency_key = str(workflow.uuid4())
 
         await execute_activity(TransferActivities.validate, input)
-        withdrawal = await execute_activity(
-            TransferActivities.withdraw, BankRequest.withdrawal(input, idempotency_key)
-        )
+        withdrawal = await execute_activity(TransferActivities.withdraw, BankRequest.withdrawal(input, idempotency_key))
 
-        deposit = await execute_activity(
-            TransferActivities.deposit, BankRequest.deposit(input, idempotency_key)
-        )
-        result = TransferResult(
-            withdrawalId=withdrawal.confirmationId, depositId=deposit.confirmationId
-        )
+        deposit = await execute_activity(TransferActivities.deposit, BankRequest.deposit(input, idempotency_key))
+        result = TransferResult(withdrawalId=withdrawal.confirmationId, depositId=deposit.confirmationId)
         await execute_activity(TransferActivities.send_notification, result)
         return result
