@@ -14,13 +14,12 @@ import io.temporal.workflow.Workflow;
 import java.time.Duration;
 
 public class AccountTransferWorkflowImpl implements AccountTransferWorkflow {
+    // This demo uses Temporal's default Retry Policy: https://docs.temporal.io/encyclopedia/retry-policies
     // Settings: approval limit, Activity timeout and retries
     static final double APPROVAL_LIMIT = 1_000;
     static final int APPROVAL_SECONDS = 30;
     static final SearchAttributeKey<String> STEP = SearchAttributeKey.forKeyword("Step");
 
-    // This demo uses Temporal's default Retry Policy. To adjust retries, set a RetryPolicy.
-    // See https://docs.temporal.io/encyclopedia/retry-policies
     static final ActivityOptions ACTIVITY_OPTIONS = ActivityOptions.newBuilder()
             .setStartToCloseTimeout(Duration.ofSeconds(5))
             .build();

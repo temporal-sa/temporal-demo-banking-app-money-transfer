@@ -24,14 +24,13 @@ export interface CodeLine {
 }
 
 const pythonCode: CodeLine[] = [
+  { text: "# This demo uses Temporal's default Retry Policy: https://docs.temporal.io/encyclopedia/retry-policies", indent: 0, isComment: true, retryPolicy: true },
   { text: "# Settings: approval limit, Activity timeout and retries", indent: 0, isComment: true, foldHeader: "settings" },
   { text: "APPROVAL_LIMIT = 1_000", indent: 0, fold: "settings" },
   { text: "APPROVAL_SECONDS = 30", indent: 0, fold: "settings" },
   { text: "", indent: 0, isBlank: true, fold: "settings" },
   { text: "STEP = SearchAttributeKey.for_keyword(\"Step\")", indent: 0, fold: "settings" },
   { text: "", indent: 0, isBlank: true, fold: "settings" },
-  { text: "# This demo uses Temporal's default Retry Policy. To adjust retries, set a RetryPolicy.", indent: 0, isComment: true, retryPolicy: true, fold: "settings" },
-  { text: "# See https://docs.temporal.io/encyclopedia/retry-policies", indent: 0, isComment: true, retryPolicy: true, fold: "settings" },
   { text: "START_TO_CLOSE = timedelta(seconds=5)", indent: 0, fold: "settings" },
   { text: "", indent: 0, isBlank: true },
   { text: "@workflow.defn", indent: 0, isDecorator: true },
@@ -391,13 +390,12 @@ const typescriptBugCode: CodeLine[] = [
 
 const javaCode: CodeLine[] = [
   { text: "public class AccountTransferWorkflowImpl implements AccountTransferWorkflow {", indent: 0 },
+  { text: "  // This demo uses Temporal's default Retry Policy: https://docs.temporal.io/encyclopedia/retry-policies", indent: 1, isComment: true, retryPolicy: true },
   { text: "  // Settings: approval limit, Activity timeout and retries", indent: 1, isComment: true, foldHeader: "settings" },
   { text: "  static final double APPROVAL_LIMIT = 1_000;", indent: 1, fold: "settings" },
   { text: "  static final int APPROVAL_SECONDS = 30;", indent: 1, fold: "settings" },
   { text: "  static final SearchAttributeKey<String> STEP = SearchAttributeKey.forKeyword(\"Step\");", indent: 1, fold: "settings" },
   { text: "", indent: 0, isBlank: true, fold: "settings" },
-  { text: "  // This demo uses Temporal's default Retry Policy. To adjust retries, set a RetryPolicy.", indent: 1, isComment: true, retryPolicy: true, fold: "settings" },
-  { text: "  // See https://docs.temporal.io/encyclopedia/retry-policies", indent: 1, isComment: true, retryPolicy: true, fold: "settings" },
   { text: "  static final ActivityOptions ACTIVITY_OPTIONS = ActivityOptions.newBuilder()", indent: 1, fold: "settings" },
   { text: "      .setStartToCloseTimeout(Duration.ofSeconds(5))", indent: 3, fold: "settings" },
   { text: "      .build();", indent: 3, fold: "settings" },

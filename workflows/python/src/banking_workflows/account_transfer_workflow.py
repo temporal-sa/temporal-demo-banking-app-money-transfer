@@ -12,14 +12,13 @@ with workflow.unsafe.imports_passed_through():
     from banking_workflows.activities import TransferActivities
     from banking_workflows.models import BankRequest, TransferInput, TransferResult
 
+# This demo uses Temporal's default Retry Policy: https://docs.temporal.io/encyclopedia/retry-policies
 # Settings: approval limit, Activity timeout and retries
 APPROVAL_LIMIT = 1_000
 APPROVAL_SECONDS = 30
 
 STEP = SearchAttributeKey.for_keyword("Step")
 
-# This demo uses Temporal's default Retry Policy. To adjust retries, set a RetryPolicy.
-# See https://docs.temporal.io/encyclopedia/retry-policies
 START_TO_CLOSE = timedelta(seconds=5)
 
 
