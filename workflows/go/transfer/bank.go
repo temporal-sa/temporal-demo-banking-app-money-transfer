@@ -33,7 +33,7 @@ type BankClient struct {
 	http    *http.Client
 }
 
-// bankTimeout bounds one call to the bank. The fake bank takes about a second.
+// bankTimeout bounds one call to the bank. The fake bank takes about two seconds.
 // With a callback to the API before and after it (up to callbackTimeout
 // each), a hung bank still fails the Activity inside its 5 s StartToClose
 // timeout, so the Activity reports the failure itself.
