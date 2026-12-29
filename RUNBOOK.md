@@ -184,7 +184,7 @@ The entries show the Python Worker. `AccountTransferWorkflow`, in `account_trans
 
 **When to use it:** after the API Downtime or the crash section, or when someone asks what it took to survive the outage.
 
-**Where it is:** [`workflows/python/src/banking_workflows/account_transfer_workflow.py` lines 15–22](workflows/python/src/banking_workflows/account_transfer_workflow.py#L15-L22) (`code -g workflows/python/src/banking_workflows/account_transfer_workflow.py:15`), the timeout, and [lines 85–86](workflows/python/src/banking_workflows/account_transfer_workflow.py#L85-L86), the `execute_activity` helper that both Workflows use to run every Activity, and [lines 51–53](workflows/python/src/banking_workflows/account_transfer_workflow.py#L51-L53), the withdrawal that uses it, and the bank call's error handling in [`activities.py` lines 142–154](workflows/python/src/banking_workflows/activities.py#L142-L154) and [`bank.py` lines 31–34](workflows/python/src/banking_workflows/bank.py#L31-L34)
+**Where it is:** [`workflows/python/src/banking_workflows/account_transfer_workflow.py` lines 16–23](workflows/python/src/banking_workflows/account_transfer_workflow.py#L16-L23) (`code -g workflows/python/src/banking_workflows/account_transfer_workflow.py:16`), the timeout, and [line 24](workflows/python/src/banking_workflows/account_transfer_workflow.py#L24), the `execute_activity` helper that both Workflows use to run every Activity, and [lines 53–55](workflows/python/src/banking_workflows/account_transfer_workflow.py#L53-L55), the withdrawal that uses it, and the bank call's error handling in [`activities.py` lines 142–154](workflows/python/src/banking_workflows/activities.py#L142-L154) and [`bank.py` lines 31–34](workflows/python/src/banking_workflows/bank.py#L31-L34)
 
 ```python
 # This demo uses Temporal's default Retry Policy: https://docs.temporal.io/encyclopedia/retry-policies
@@ -195,8 +195,7 @@ START_TO_CLOSE = timedelta(seconds=5)
 ```
 
 ```python
-def execute_activity(activity, *args):
-    return workflow.execute_activity_method(activity, args=args, start_to_close_timeout=START_TO_CLOSE)
+execute_activity = partial(workflow.execute_activity_method, start_to_close_timeout=START_TO_CLOSE)
 ```
 
 ```python
@@ -247,7 +246,7 @@ return ApplicationError(err.message, type="BankUnavailable")
 
 **When to use it:** right after the previous entry, or when someone asks what happens to money that has already left.
 
-**Where it is:** [`workflows/python/src/banking_workflows/account_transfer_workflow.py` lines 55–63](workflows/python/src/banking_workflows/account_transfer_workflow.py#L55-L63) (`code -g workflows/python/src/banking_workflows/account_transfer_workflow.py:55`)
+**Where it is:** [`workflows/python/src/banking_workflows/account_transfer_workflow.py` lines 57–65](workflows/python/src/banking_workflows/account_transfer_workflow.py#L57-L65) (`code -g workflows/python/src/banking_workflows/account_transfer_workflow.py:57`)
 
 ```python
 # Deposit, and undo the withdrawal if it fails for good
@@ -275,7 +274,7 @@ except ActivityError as err:
 
 **When to use it:** during the Human-in-the-Loop section, or when someone asks how the Workflow waits for the back office.
 
-**Where it is:** [`workflows/python/src/banking_workflows/account_transfer_workflow.py` lines 38–49](workflows/python/src/banking_workflows/account_transfer_workflow.py#L38-L49) (`code -g workflows/python/src/banking_workflows/account_transfer_workflow.py:38`) and the Signal handlers at [lines 76–82](workflows/python/src/banking_workflows/account_transfer_workflow.py#L76-L82). **Approve** sends the Signal from the Go server, in [`server/internal/httpapi/approvals.go` lines 64–77](server/internal/httpapi/approvals.go#L64-L77) (`code -g server/internal/httpapi/approvals.go:64`), through [`server/internal/temporal/client.go` lines 46–49](server/internal/temporal/client.go#L46-L49).
+**Where it is:** [`workflows/python/src/banking_workflows/account_transfer_workflow.py` lines 40–51](workflows/python/src/banking_workflows/account_transfer_workflow.py#L40-L51) (`code -g workflows/python/src/banking_workflows/account_transfer_workflow.py:40`) and the Signal handlers at [lines 78–84](workflows/python/src/banking_workflows/account_transfer_workflow.py#L78-L84). **Approve** sends the Signal from the Go server, in [`server/internal/httpapi/approvals.go` lines 64–77](server/internal/httpapi/approvals.go#L64-L77) (`code -g server/internal/httpapi/approvals.go:64`), through [`server/internal/temporal/client.go` lines 46–49](server/internal/temporal/client.go#L46-L49).
 
 ```python
 if input.amount > APPROVAL_LIMIT:
@@ -344,7 +343,7 @@ if SIMULATE_BUG:
 
 **When to use it:** during the Advanced Visibility section, or when someone asks how operations would find stuck transfers.
 
-**Where it is:** [`workflows/python/src/banking_workflows/account_transfer_workflow.py` line 20](workflows/python/src/banking_workflows/account_transfer_workflow.py#L20) and [lines 89–90](workflows/python/src/banking_workflows/account_transfer_workflow.py#L89-L90) (`code -g workflows/python/src/banking_workflows/account_transfer_workflow.py:89`); the attribute is created by the `temporal` service's `--search-attribute Step=Keyword` flag in [`docker-compose.yml` line 43](docker-compose.yml#L43), or without Docker in [`scripts/start.sh` line 151](scripts/start.sh#L151)
+**Where it is:** [`workflows/python/src/banking_workflows/account_transfer_workflow.py` line 21](workflows/python/src/banking_workflows/account_transfer_workflow.py#L21) and [lines 87–88](workflows/python/src/banking_workflows/account_transfer_workflow.py#L87-L88) (`code -g workflows/python/src/banking_workflows/account_transfer_workflow.py:87`); the attribute is created by the `temporal` service's `--search-attribute Step=Keyword` flag in [`docker-compose.yml` line 43](docker-compose.yml#L43), or without Docker in [`scripts/start.sh` line 151](scripts/start.sh#L151)
 
 ```python
 STEP = SearchAttributeKey.for_keyword("Step")

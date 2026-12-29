@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from datetime import timedelta
+from functools import partial
 
 from temporalio import workflow
 from temporalio.common import SearchAttributeKey
@@ -20,6 +21,7 @@ APPROVAL_SECONDS = 30
 STEP = SearchAttributeKey.for_keyword("Step")
 
 START_TO_CLOSE = timedelta(seconds=5)
+execute_activity = partial(workflow.execute_activity_method, start_to_close_timeout=START_TO_CLOSE)
 
 
 @workflow.defn
@@ -80,10 +82,6 @@ class AccountTransferWorkflow:
     @workflow.signal(name="denyTransfer")
     def deny_transfer(self) -> None:
         self.decided, self.approved = True, False
-
-
-def execute_activity(activity, *args):
-    return workflow.execute_activity_method(activity, args=args, start_to_close_timeout=START_TO_CLOSE)
 
 
 def set_step(step: str) -> None:
