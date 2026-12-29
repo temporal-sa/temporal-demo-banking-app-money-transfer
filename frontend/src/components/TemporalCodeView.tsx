@@ -324,7 +324,7 @@ export function TemporalCodeView({ events, scenario, language, onLanguageChange 
     <div className="h-full flex flex-col">
       <div className="card-head pane-head">
         <div>
-          <p className="eyebrow">{code.label} · simplified excerpt</p>
+          <p className="eyebrow">{code.label}</p>
           <h2 className="heading">Workflow code</h2>
         </div>
         <PaneCollapseButton />

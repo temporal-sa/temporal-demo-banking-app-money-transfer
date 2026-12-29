@@ -20,7 +20,7 @@ make down                                  # Stop it
 
 Open http://localhost:8000 once it's running. Temporal UI at http://localhost:8233. `make help` lists the other targets: `dev` for an edit loop, with a Vite dev server on :5173 and a server that rebuilds on save, `worker` to rebuild the Worker alone, `reset` to terminate running transfers and clear the server's state, `test`, and `logs`.
 
-`./scripts/start.sh` (with `--encrypt` and `--cloud-env <path>`) still works for running without Docker. It needs the [Temporal CLI](https://docs.temporal.io/cli), [Go](https://go.dev/dl/), [uv](https://docs.astral.sh/uv/) and [Node.js](https://nodejs.org/) on the host.
+`./scripts/start.sh` is another launcher, with `--encrypt`, `--cloud-env <path>` and `--worker <language>`. It uses Docker when Docker is installed, and otherwise runs everything on the host. For a local Temporal server it always needs the [Temporal CLI](https://docs.temporal.io/cli). Without Docker it also needs [Go](https://go.dev/dl/), [uv](https://docs.astral.sh/uv/) and [Node.js](https://nodejs.org/).
 
 To present the demo, follow [RUNBOOK.md](RUNBOOK.md): the walkthrough section by section, and where in the code each part happens.
 
@@ -37,15 +37,15 @@ Click the **Scenario:** button in the top-right corner to switch scenarios:
 | Scenario | What Happens | Key Temporal Feature |
 |---|---|---|
 | **Happy Path** | Validate, Withdraw, Deposit, Notify — all succeed | Basic workflow orchestration |
-| **Advanced Visibility** | Same as happy path + search attribute updates at each step | Search attributes, observability |
-| **Human-in-the-Loop** | Pauses for bank employee approval (30s timeout) | Signals, wait_condition, timeout |
+| **Advanced Visibility** | Same transfer as Happy Path; find transfers by their current step in the Temporal UI with the `Step` Search Attribute every transfer sets | Search attributes, observability |
+| **Human-in-the-Loop** | Transfers over $1,000 wait up to 30 seconds for a bank employee to approve or deny | Signals, wait_condition, timeout |
 | **API Downtime** | Withdraw fails 4 times, retries with backoff, then succeeds | Retry policies, exponential backoff |
 | **Bug in Workflow** | A bug after the withdrawal pauses the transfer until you deploy a fix | Workflow Task retries, fixing running Workflows |
 | **Invalid Account** | The deposit is rejected for good, and the withdrawal is reversed | Non-retryable errors, saga compensation |
 
 ### 3. Bank operations tab
 
-Switch to the **Bank operations** tab to act as a bank employee. When running the Human-in-the-Loop scenario, pending transfers appear here for approval or denial. You can also press **Approve transfer** in the **Waiting for approval** banner in the behind-the-scenes panel without leaving the customer app. If no one approves within 30 seconds, the workflow fails with `ApprovalTimeout`.
+Switch to the **Bank operations** tab to act as a bank employee. When running the Human-in-the-Loop scenario, pending transfers appear here for approval or denial. You can also press **Approve** or **Deny** in the **Waiting for approval** banner in the behind-the-scenes panel without leaving the customer app. If no one approves within 30 seconds, the workflow fails with `ApprovalTimeout`.
 
 ### 4. Inspect real workflows
 
@@ -245,7 +245,8 @@ The client IP is the TCP peer unless that peer is a trusted proxy; then it is th
 ├── docker/                # Dockerfiles (with test stages)
 ├── docker-compose.yml     # Dev server (local profile), backend (the Go server), worker, codec-server (encrypt profile)
 ├── docker-compose.dev.yml # make dev: the Vite dev server, the server's rebuild on save, Worker source mounts
-├── deploy/k8s/           # Direct Kubernetes deploy of the server and the Python Worker
+├── docker-compose.ide.yml # make ide: publishes the server's Worker callback port on 127.0.0.1:8001
+├── deploy/k8s/            # Direct Kubernetes deploy of the server and the Python Worker
 ├── Makefile               # make help lists the targets
 └── scripts/start.sh       # Launcher for running without Docker
 ```
@@ -254,10 +255,10 @@ The client IP is the TCP peer unless that peer is a trusted proxy; then it is th
 
 ```bash
 make dev     # The stack plus a Vite dev server on :5173; the server rebuilds when a file under server/ changes
-make test    # go vet and go test -race on the server; the tests of all eight Workers, with Ruff on Python and Clippy on Rust; type-check, ESLint and build the frontend
+make test    # go vet and go test -race on the server; the tests of all eight Workers, with Ruff on Python and rustfmt (cargo fmt --check) and Clippy on Rust; type-check, ESLint and build the frontend
 ```
 
-For the Go Worker, `make test` skips the tests that start a Temporal dev server; run those with `go test ./...` in `workflows/go`, with the `temporal` CLI on your `PATH`. `make worker WORKER=<language>` compiles one in its image. The excerpts in `frontend/src/data/workflowCode.ts` are copied by hand, so update them when a Workflow changes.
+For the Go Worker, `make test` skips the tests that start a Temporal dev server; run those with `go test ./...` in `workflows/go`, with the `temporal` CLI on your `PATH`. `make worker WORKER=<language>` compiles one in its image. The code panel in `frontend/src/data/workflowCode.ts` copies each Workflow file line for line, without the package line, imports and doc comments. It is kept by hand, so update it whenever a Workflow file changes.
 
 In `make dev`, a save under `server/` rebuilds and restarts the server in a few seconds, which forgets every browser's session, and Vite reloads the app. Use the app on :5173: the copy on :8000 is the one built into the server. The Worker doesn't reload. Restart the Python Worker after an edit with `docker compose restart worker-python`, and rebuild the others with `make worker WORKER=<language>`.
 
@@ -269,7 +270,7 @@ To step through Workflow code, or to fix the Bug in Workflow code by hand as the
 make ide WORKER=java     # Temporal, the app and the fake bank; no Worker container
 ```
 
-`make ide` stops any Worker container, starts the rest, and publishes the server's Worker callback port on `127.0.0.1:8001` only. Then start the Worker from your IDE with one environment variable, `BANKING_BACKEND_URL=http://127.0.0.1:8001`. Every Worker connects to Temporal at `localhost:7233` by default. Add `BANKING_ENCRYPT=1` if you ran `make ide ENCRYPT=1`, and the `TEMPORAL_` settings from your env file if you ran it with `CLOUD_ENV`.
+`make ide` stops any Worker container, starts the rest, and publishes the server's Worker callback port on `127.0.0.1:8001` only. Then start the Worker from your IDE with one environment variable, `BANKING_BACKEND_URL=http://127.0.0.1:8001`. Every Worker connects to Temporal at `localhost:7233` by default. Add `BANKING_ENCRYPT=1` if you ran `make ide ENCRYPT=1`, and the `TEMPORAL_` settings from your env file if you ran it with `CLOUD_ENV`. For mTLS, set `TEMPORAL_TLS_CLIENT_CERT_PATH` and `TEMPORAL_TLS_CLIENT_KEY_PATH` to your cert and key files; only the Python Worker also reads `TEMPORAL_CERT_PATH` and `TEMPORAL_KEY_PATH`.
 
 | Worker | Run this in your IDE | Or from a terminal, with `BANKING_BACKEND_URL` set |
 |---|---|---|
@@ -301,13 +302,13 @@ BANKING_ENCRYPT=1 BANKING_BACKEND_URL=http://127.0.0.1:8001 uv run --package ban
 uv run --package banking-demo-workflows python -m banking_workflows.codec_server         # Codec server on :8081
 ```
 
-`go run .` builds the server without the app inside, so it answers the API and Vite serves the app. `./scripts/start.sh --worker <language>` picks the Worker. Without Docker that needs the language's own toolchain: Go 1.27, Python 3.15 (uv installs it), Node 26, JDK 27 with Gradle 9.8 or later, .NET 11, Ruby 4.0 with Bundler, PHP 8.5 with Composer and RoadRunner 3.5 (with the `pcntl` and `sockets` extensions), or Rust 1.101 with `protoc`.
+`go run .` builds the server without the app inside, so it answers the API and Vite serves the app. `./scripts/start.sh --worker <language>` picks the Worker. Without Docker that needs the language's own toolchain: Go 1.27, Python 3.15 (uv installs it), Node 26, JDK 27 with Gradle 9.9 or later, .NET 11, Ruby 4.0 with Bundler, PHP 8.5 with Composer and RoadRunner 3.5 (with the `pcntl` and `sockets` extensions), or Rust 1.101 with `protoc`.
 
 ## Settings
 
 Click the **Scenario:** button in the top-right corner to configure:
 - **Scenario**: Happy Path, Advanced Visibility, Human-in-the-Loop, API Downtime, Bug in Workflow, Invalid Account
-- **Presentation**: Simple (each step's service and attempt count) or Detailed (adds each step's result and error messages)
+- **Presentation**: Simple shows each step's service and attempt count. Detailed, the default, shows each step's result instead of the service, plus any error message
 
 ## How the Workflow code was written
 
