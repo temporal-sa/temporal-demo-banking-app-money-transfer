@@ -78,8 +78,10 @@ func (b *bugWorkers) sweepLocked(now time.Time) {
 }
 
 // use records a new Bug in Workflow transfer on queue. The bug comes back for
-// every new transfer: its queue runs v1 again. It reports false when the queue
-// isn't active and max others are.
+// every new transfer: its queue runs v1 again. Its Worker list keeps only a v1
+// Worker that is still polling, so Workers that stopped before this transfer,
+// such as another language's Worker process, don't show. It reports false when
+// the queue isn't active and max others are.
 func (b *bugWorkers) use(queue, workflowID string, now time.Time) bool {
 	b.mu.Lock()
 	defer b.mu.Unlock()
@@ -89,9 +91,16 @@ func (b *bugWorkers) use(queue, workflowID string, now time.Time) bool {
 		if len(b.byQueue) >= b.max {
 			return false
 		}
-		d = &bugDeployment{taskQueue: queue, workers: map[string]WorkerReport{}}
+		d = &bugDeployment{taskQueue: queue}
 		b.byQueue[queue] = d
 	}
+	kept := map[string]WorkerReport{}
+	for id, w := range d.workers {
+		if w.State == "started" && w.Version == bugVersion {
+			kept[id] = w
+		}
+	}
+	d.workers = kept
 	d.version = bugVersion
 	d.workflowID = workflowID
 	d.lastUsed = now
@@ -126,13 +135,17 @@ func (b *bugWorkers) active(now time.Time) []BugQueue {
 }
 
 // report records a Worker process's word on one Worker, and returns the
-// transfer to tell. A report for a queue that isn't active is dropped.
+// transfer to tell. A report for a queue that isn't active is dropped, and so
+// is a stop for a Worker this transfer's list never showed.
 func (b *bugWorkers) report(queue string, r WorkerReport) (workflowID string, ok bool) {
 	b.mu.Lock()
 	defer b.mu.Unlock()
 	d, ok := b.byQueue[queue]
 	if !ok {
 		return "", false
+	}
+	if _, shown := d.workers[r.Identity]; r.State == "stopped" && !shown {
+		return d.workflowID, true
 	}
 	d.workers[r.Identity] = r
 	return d.workflowID, true
