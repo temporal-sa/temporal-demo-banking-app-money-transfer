@@ -91,6 +91,7 @@ func TestTheStuckTransferHearsAboutTheDeploy(t *testing.T) {
 	alice := a.browser()
 	transfer, queue := a.bugTransfer(alice)
 	s := alice.stream(transfer.TransferID, "")
+	a.reportWorker(queue, "v1-bug@host", "v1", "started")
 
 	alice.post("/api/bug/deploy-fix", nil)
 	a.reportWorker(queue, "v1-bug@host", "v1", "stopped")
