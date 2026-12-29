@@ -15,7 +15,7 @@ import java.time.Duration;
 
 public class AccountTransferWorkflowImpl implements AccountTransferWorkflow {
     // This demo uses Temporal's default Retry Policy: https://docs.temporal.io/encyclopedia/retry-policies
-    // Settings: approval limit, Activity timeout and retries
+    // Settings: approval limit and Activity timeout
     static final double APPROVAL_LIMIT = 1_000;
     static final int APPROVAL_SECONDS = 30;
     static final SearchAttributeKey<String> STEP = SearchAttributeKey.forKeyword("Step");
@@ -69,7 +69,7 @@ public class AccountTransferWorkflowImpl implements AccountTransferWorkflow {
         return result;
     }
 
-    // A bank employee's decision arrives as a Signal
+    // A bank employee's decision arrives as a Signal. Helpers are below.
     private Boolean approved = null; // null until a bank employee decides
 
     @Override
@@ -82,7 +82,6 @@ public class AccountTransferWorkflowImpl implements AccountTransferWorkflow {
         approved = false;
     }
 
-    // Helpers
     private void setStep(String step) {
         Workflow.upsertTypedSearchAttributes(STEP.valueSet(step));
     }

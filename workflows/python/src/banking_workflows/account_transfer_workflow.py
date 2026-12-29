@@ -13,7 +13,7 @@ with workflow.unsafe.imports_passed_through():
     from banking_workflows.models import BankRequest, TransferInput, TransferResult
 
 # This demo uses Temporal's default Retry Policy: https://docs.temporal.io/encyclopedia/retry-policies
-# Settings: approval limit, Activity timeout and retries
+# Settings: approval limit and Activity timeout
 APPROVAL_LIMIT = 1_000
 APPROVAL_SECONDS = 30
 
@@ -68,7 +68,7 @@ class AccountTransferWorkflow:
         await execute_activity(TransferActivities.send_notification, result)
         return result
 
-    # A bank employee's decision arrives as a Signal
+    # A bank employee's decision arrives as a Signal. Helpers are below.
     def __init__(self) -> None:
         self.decided = False
         self.approved = False
@@ -82,7 +82,6 @@ class AccountTransferWorkflow:
         self.decided, self.approved = True, False
 
 
-# Helpers
 def execute_activity(activity, *args):
     return workflow.execute_activity_method(activity, args=args, start_to_close_timeout=START_TO_CLOSE)
 
