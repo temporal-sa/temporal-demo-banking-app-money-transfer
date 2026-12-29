@@ -31,20 +31,12 @@ pub struct Activities {
 impl Activities {
     /// Checks the transfer.
     #[activity(name = "Validate")]
-    pub async fn validate(
-        self: Arc<Self>,
-        ctx: ActivityContext,
-        input: TransferInput,
-    ) -> Result<(), ActivityError> {
+    pub async fn validate(self: Arc<Self>, ctx: ActivityContext, input: TransferInput) -> Result<(), ActivityError> {
         let id = workflow_id(&ctx);
-        self.backend
-            .emit(&id, Event::new("validate", "running"))
-            .await;
+        self.backend.emit(&id, Event::new("validate", "running")).await;
         pause(&ctx, Duration::from_secs(1)).await?;
         let detail = format!("Validated: {} -> {}", input.from_account, input.to_account);
-        self.backend
-            .emit(&id, Event::new("validate", "completed").detail(detail))
-            .await;
+        self.backend.emit(&id, Event::new("validate", "completed").detail(detail)).await;
         Ok(())
     }
 
@@ -56,21 +48,14 @@ impl Activities {
         request: BankRequest,
     ) -> Result<BankConfirmation, ActivityError> {
         let (id, attempt) = (workflow_id(&ctx), ctx.info().attempt);
-        self.backend
-            .emit(
-                &id,
-                Event::new("withdraw", "running").attempt(attempt, EVENT_MAX_ATTEMPTS),
-            )
-            .await;
+        self.backend.emit(&id, Event::new("withdraw", "running").attempt(attempt, EVENT_MAX_ATTEMPTS)).await;
         let call = self.bank.withdraw(&id, &request, attempt);
         let confirmation_id = match cancellable(&ctx, call).await? {
             Ok(confirmation_id) => confirmation_id,
             Err(error) => return Err(self.failed(&id, "withdraw", attempt, error).await),
         };
         let detail = format!("Withdrawn ${:.2} ({confirmation_id})", request.amount);
-        self.backend
-            .emit(&id, Event::new("withdraw", "completed").detail(detail))
-            .await;
+        self.backend.emit(&id, Event::new("withdraw", "completed").detail(detail)).await;
         Ok(BankConfirmation { confirmation_id })
     }
 
@@ -82,21 +67,14 @@ impl Activities {
         request: BankRequest,
     ) -> Result<BankConfirmation, ActivityError> {
         let (id, attempt) = (workflow_id(&ctx), ctx.info().attempt);
-        self.backend
-            .emit(
-                &id,
-                Event::new("deposit", "running").attempt(attempt, EVENT_MAX_ATTEMPTS),
-            )
-            .await;
+        self.backend.emit(&id, Event::new("deposit", "running").attempt(attempt, EVENT_MAX_ATTEMPTS)).await;
         let call = self.bank.deposit(&id, &request, attempt);
         let confirmation_id = match cancellable(&ctx, call).await? {
             Ok(confirmation_id) => confirmation_id,
             Err(error) => return Err(self.failed(&id, "deposit", attempt, error).await),
         };
         let detail = format!("Deposited ${:.2} ({confirmation_id})", request.amount);
-        self.backend
-            .emit(&id, Event::new("deposit", "completed").detail(detail))
-            .await;
+        self.backend.emit(&id, Event::new("deposit", "completed").detail(detail)).await;
         Ok(BankConfirmation { confirmation_id })
     }
 
@@ -108,23 +86,14 @@ impl Activities {
         withdrawal: BankConfirmation,
     ) -> Result<BankConfirmation, ActivityError> {
         let (id, attempt) = (workflow_id(&ctx), ctx.info().attempt);
-        self.backend
-            .emit(&id, Event::new("undo_withdraw", "running"))
-            .await;
-        let call = self
-            .bank
-            .undo_withdraw(&id, &withdrawal.confirmation_id, attempt);
+        self.backend.emit(&id, Event::new("undo_withdraw", "running")).await;
+        let call = self.bank.undo_withdraw(&id, &withdrawal.confirmation_id, attempt);
         let confirmation_id = match cancellable(&ctx, call).await? {
             Ok(confirmation_id) => confirmation_id,
             Err(error) => return Err(self.failed(&id, "undo_withdraw", attempt, error).await),
         };
-        let detail = format!(
-            "Withdrawal {} reversed ({confirmation_id})",
-            withdrawal.confirmation_id
-        );
-        self.backend
-            .emit(&id, Event::new("undo_withdraw", "completed").detail(detail))
-            .await;
+        let detail = format!("Withdrawal {} reversed ({confirmation_id})", withdrawal.confirmation_id);
+        self.backend.emit(&id, Event::new("undo_withdraw", "completed").detail(detail)).await;
         Ok(BankConfirmation { confirmation_id })
     }
 
@@ -136,15 +105,9 @@ impl Activities {
         result: TransferResult,
     ) -> Result<(), ActivityError> {
         pause(&ctx, Duration::from_secs(1)).await?;
-        let detail = format!(
-            "Customer notified: Transfer completed successfully! Confirmation {}",
-            result.deposit_id
-        );
+        let detail = format!("Customer notified: Transfer completed successfully! Confirmation {}", result.deposit_id);
         self.backend
-            .emit(
-                &workflow_id(&ctx),
-                Event::new("send_notification_success", "completed").detail(detail),
-            )
+            .emit(&workflow_id(&ctx), Event::new("send_notification_success", "completed").detail(detail))
             .await;
         Ok(())
     }
@@ -158,10 +121,7 @@ impl Activities {
     ) -> Result<(), ActivityError> {
         let id = workflow_id(&ctx);
         self.backend
-            .emit(
-                &id,
-                Event::new("approval_wait", "running").detail("Awaiting bank employee approval..."),
-            )
+            .emit(&id, Event::new("approval_wait", "running").detail("Awaiting bank employee approval..."))
             .await;
         self.backend.register_approval(&id, &input).await;
         Ok(())
@@ -169,17 +129,13 @@ impl Activities {
 
     /// Takes the transfer off the Bank Operations tab after a timeout.
     #[activity(name = "RemoveApproval")]
-    pub async fn remove_approval(
-        self: Arc<Self>,
-        ctx: ActivityContext,
-    ) -> Result<(), ActivityError> {
+    pub async fn remove_approval(self: Arc<Self>, ctx: ActivityContext) -> Result<(), ActivityError> {
         let id = workflow_id(&ctx);
         self.backend.remove_approval(&id).await;
         self.backend
             .emit(
                 &id,
-                Event::new("approval_wait", "failed")
-                    .detail("Approval timed out — transfer denied automatically"),
+                Event::new("approval_wait", "failed").detail("Approval timed out — transfer denied automatically"),
             )
             .await;
         Ok(())
@@ -192,9 +148,7 @@ impl Activities {
     /// 4xx, such as an invalid account, so the Workflow can undo what's done.
     async fn failed(&self, id: &str, step: &str, attempt: u32, error: BankError) -> ActivityError {
         if !error.retryable() {
-            self.backend
-                .emit(id, Event::new(step, "failed").error(error.message.clone()))
-                .await;
+            self.backend.emit(id, Event::new(step, "failed").error(error.message.clone())).await;
             return ActivityError::application(
                 ApplicationFailure::builder(error.message)
                     .type_name("BankRejected".to_string())
@@ -203,17 +157,10 @@ impl Activities {
             );
         }
         self.backend
-            .emit(
-                id,
-                Event::new(step, "retrying")
-                    .attempt(attempt, EVENT_MAX_ATTEMPTS)
-                    .error(error.message.clone()),
-            )
+            .emit(id, Event::new(step, "retrying").attempt(attempt, EVENT_MAX_ATTEMPTS).error(error.message.clone()))
             .await;
         ActivityError::application(
-            ApplicationFailure::builder(error.message)
-                .type_name("BankUnavailable".to_string())
-                .build(),
+            ApplicationFailure::builder(error.message).type_name("BankUnavailable".to_string()).build(),
         )
     }
 }
@@ -224,10 +171,7 @@ fn workflow_id(ctx: &ActivityContext) -> String {
 
 /// Runs `work`, or stops early with a cancellation if the Activity is
 /// cancelled.
-async fn cancellable<T>(
-    ctx: &ActivityContext,
-    work: impl Future<Output = T>,
-) -> Result<T, ActivityError> {
+async fn cancellable<T>(ctx: &ActivityContext, work: impl Future<Output = T>) -> Result<T, ActivityError> {
     tokio::select! {
         result = work => Ok(result),
         () = ctx.cancelled() => Err(ActivityError::cancelled()),

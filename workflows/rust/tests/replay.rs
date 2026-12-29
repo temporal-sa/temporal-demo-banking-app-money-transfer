@@ -2,9 +2,7 @@
 //! replay fails if a code change would break transfers that are already
 //! running. To record a new history, see `examples/export_history.rs`.
 
-use banking_worker::{
-    bug_workflow::AccountTransferWorkflowRecoverableFailureFixed, workflow::AccountTransferWorkflow,
-};
+use banking_worker::{bug_workflow::AccountTransferWorkflowRecoverableFailureFixed, workflow::AccountTransferWorkflow};
 use temporalio_client::WorkflowHistory;
 use temporalio_sdk::workflow_replayer::{WorkflowReplayer, WorkflowReplayerOptions};
 
@@ -15,10 +13,7 @@ fn history(name: &str) -> WorkflowHistory {
 }
 
 fn transfer_replayer() -> WorkflowReplayer {
-    let options = WorkflowReplayerOptions::new()
-        .register_workflow::<AccountTransferWorkflow>()
-        .unwrap()
-        .build();
+    let options = WorkflowReplayerOptions::new().register_workflow::<AccountTransferWorkflow>().unwrap().build();
     WorkflowReplayer::new(options).unwrap()
 }
 

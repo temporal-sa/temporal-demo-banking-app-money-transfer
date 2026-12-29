@@ -8,8 +8,7 @@
 
 use banking_worker::workflow::AccountTransferWorkflow;
 use temporalio_client::{
-    Client, ClientOptions, Connection, WorkflowFetchHistoryOptions,
-    envconfig::LoadClientConfigProfileOptions,
+    Client, ClientOptions, Connection, WorkflowFetchHistoryOptions, envconfig::LoadClientConfigProfileOptions,
 };
 
 #[tokio::main]
@@ -19,16 +18,10 @@ async fn main() -> Result<(), Box<dyn std::error::Error>> {
         return Err("usage: export_history <workflow-id> <file>".into());
     };
 
-    let (mut connection_options, client_options) = ClientOptions::load_from_config(
-        LoadClientConfigProfileOptions::builder()
-            .disable_file(true)
-            .build(),
-    )?;
+    let (mut connection_options, client_options) =
+        ClientOptions::load_from_config(LoadClientConfigProfileOptions::builder().disable_file(true).build())?;
     connection_options.dns_load_balancing = None;
-    let client = Client::new(
-        Connection::connect(connection_options).await?,
-        client_options,
-    )?;
+    let client = Client::new(Connection::connect(connection_options).await?, client_options)?;
 
     // The handle's type doesn't matter for reading history.
     let json = client

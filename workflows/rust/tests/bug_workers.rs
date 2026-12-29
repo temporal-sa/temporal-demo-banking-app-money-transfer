@@ -19,8 +19,7 @@ use banking_worker::{
 };
 use common::{dev_server, fake_api, runtime, small};
 use temporalio_client::{
-    Client, WorkflowDescribeOptions, WorkflowExecutionStatus, WorkflowGetResultOptions,
-    WorkflowStartOptions,
+    Client, WorkflowDescribeOptions, WorkflowExecutionStatus, WorkflowGetResultOptions, WorkflowStartOptions,
 };
 use wiremock::MockServer;
 
@@ -52,10 +51,7 @@ impl FakeControl {
     fn set(&self, queues: &[(&str, &str)]) {
         *self.queues.lock().unwrap() = queues
             .iter()
-            .map(|(task_queue, version)| BugQueue {
-                task_queue: task_queue.to_string(),
-                version: version.to_string(),
-            })
+            .map(|(task_queue, version)| BugQueue { task_queue: task_queue.to_string(), version: version.to_string() })
             .collect();
     }
 
@@ -78,28 +74,14 @@ impl BugControl for FakeControl {
             tokio::time::sleep(delay).await;
         }
         let prefix = identity.split('@').next().unwrap_or_default();
-        self.reports
-            .lock()
-            .unwrap()
-            .push(format!("{task_queue} {prefix} {state}"));
+        self.reports.lock().unwrap().push(format!("{task_queue} {prefix} {state}"));
     }
 }
 
-fn manager(
-    client: &Client,
-    api: &MockServer,
-    control: &FakeControl,
-) -> BugWorkerManager<FakeControl> {
-    let activities = Activities {
-        backend: BackendClient::new(&api.uri()).unwrap(),
-        bank: BankClient::new(&api.uri()).unwrap(),
-    };
-    BugWorkerManager::new(
-        Arc::new(runtime()),
-        client.clone(),
-        activities,
-        control.clone(),
-    )
+fn manager(client: &Client, api: &MockServer, control: &FakeControl) -> BugWorkerManager<FakeControl> {
+    let activities =
+        Activities { backend: BackendClient::new(&api.uri()).unwrap(), bank: BankClient::new(&api.uri()).unwrap() };
+    BugWorkerManager::new(Arc::new(runtime()), client.clone(), activities, control.clone())
 }
 
 /// Counts the "running" events per step, and the bank calls per operation:
@@ -144,15 +126,8 @@ async fn deploying_the_fixed_worker_finishes_the_stuck_transfer() {
         // Stuck on the bug after the withdrawal: Running, and its Workflow Task retrying.
         let mut stuck = false;
         for _ in 0..150 {
-            let description = handle
-                .describe(WorkflowDescribeOptions::default())
-                .await
-                .unwrap();
-            let attempt = description
-                .raw()
-                .pending_workflow_task
-                .as_ref()
-                .map_or(0, |task| task.attempt);
+            let description = handle.describe(WorkflowDescribeOptions::default()).await.unwrap();
+            let attempt = description.raw().pending_workflow_task.as_ref().map_or(0, |task| task.attempt);
             if attempt >= 2 {
                 assert_eq!(description.status(), WorkflowExecutionStatus::Running);
                 stuck = true;
@@ -164,38 +139,24 @@ async fn deploying_the_fixed_worker_finishes_the_stuck_transfer() {
 
         control.set(&[("bug-alice", FIXED_VERSION)]);
         manager.sync().await.unwrap();
-        let result: TransferResult = tokio::time::timeout(
-            Duration::from_secs(60),
-            handle.get_result(WorkflowGetResultOptions::default()),
-        )
-        .await
-        .expect("the transfer finishes after the fix")
-        .unwrap();
+        let result: TransferResult =
+            tokio::time::timeout(Duration::from_secs(60), handle.get_result(WorkflowGetResultOptions::default()))
+                .await
+                .expect("the transfer finishes after the fix")
+                .unwrap();
 
-        assert!(
-            !result.withdrawal_id.is_empty() && !result.deposit_id.is_empty(),
-            "{result:?}"
-        );
+        assert!(!result.withdrawal_id.is_empty() && !result.deposit_id.is_empty(), "{result:?}");
         // The fixed Worker replayed validate and withdraw from history: neither ran again.
-        let want: HashMap<String, usize> = [
-            ("validate", 1),
-            ("withdraw", 1),
-            ("deposit", 1),
-            ("bank withdraw", 1),
-            ("bank deposit", 1),
-        ]
-        .into_iter()
-        .map(|(step, count)| (step.to_string(), count))
-        .collect();
+        let want: HashMap<String, usize> =
+            [("validate", 1), ("withdraw", 1), ("deposit", 1), ("bank withdraw", 1), ("bank deposit", 1)]
+                .into_iter()
+                .map(|(step, count)| (step.to_string(), count))
+                .collect();
         assert_eq!(steps_run(&api).await, want);
         // The old Worker stopped before the new one started.
         assert_eq!(
             control.sent(),
-            [
-                "bug-alice v1-bug started",
-                "bug-alice v1-bug stopped",
-                "bug-alice v2-fixed started"
-            ]
+            ["bug-alice v1-bug started", "bug-alice v1-bug stopped", "bug-alice v2-fixed started"]
         );
 
         control.set(&[]);
@@ -218,17 +179,12 @@ async fn one_browsers_deploy_leaves_anothers_worker_alone() {
         control.set(&[("bug-alice", FIXED_VERSION), ("bug-bob", BUG_VERSION)]);
         manager.sync().await.unwrap();
 
-        let want: HashMap<String, String> =
-            [("bug-alice", FIXED_VERSION), ("bug-bob", BUG_VERSION)]
-                .into_iter()
-                .map(|(queue, version)| (queue.to_string(), version.to_string()))
-                .collect();
+        let want: HashMap<String, String> = [("bug-alice", FIXED_VERSION), ("bug-bob", BUG_VERSION)]
+            .into_iter()
+            .map(|(queue, version)| (queue.to_string(), version.to_string()))
+            .collect();
         assert_eq!(manager.running(), want);
-        let bob = control
-            .sent()
-            .iter()
-            .filter(|report| report.starts_with("bug-bob"))
-            .count();
+        let bob = control.sent().iter().filter(|report| report.starts_with("bug-bob")).count();
         assert_eq!(bob, 1, "bob's Worker started once and never stopped");
 
         control.set(&[]);
@@ -251,11 +207,7 @@ async fn a_queue_that_drops_off_the_list_stops_its_worker() {
         control.set(&[]);
         manager.sync().await.unwrap();
 
-        assert!(
-            manager.running().is_empty(),
-            "running = {:?}",
-            manager.running()
-        );
+        assert!(manager.running().is_empty(), "running = {:?}", manager.running());
         assert_eq!(control.sent().last().unwrap(), "bug-alice v1-bug stopped");
         env.shutdown().await.unwrap();
     })
@@ -284,17 +236,10 @@ async fn run_stops_every_worker_at_once_when_shutdown_completes() {
         let _ = stop.send(());
         run.await.unwrap();
 
-        assert!(
-            started.elapsed() < Duration::from_secs(5),
-            "stopping took {:?}",
-            started.elapsed()
-        );
+        assert!(started.elapsed() < Duration::from_secs(5), "stopping took {:?}", started.elapsed());
         let mut stopped: Vec<String> = control.sent().split_off(2);
         stopped.sort();
-        assert_eq!(
-            stopped,
-            ["bug-alice v1-bug stopped", "bug-bob v2-fixed stopped"]
-        );
+        assert_eq!(stopped, ["bug-alice v1-bug stopped", "bug-bob v2-fixed stopped"]);
         env.shutdown().await.unwrap();
     })
     .await;
@@ -326,11 +271,7 @@ async fn a_worker_that_crashes_is_removed_and_reported_stopped() {
         // then started a new one for the queue still on the list.
         assert_eq!(
             control.sent(),
-            [
-                "bug-alice v1-bug started",
-                "bug-alice v1-bug stopped",
-                "bug-alice v1-bug started"
-            ]
+            ["bug-alice v1-bug started", "bug-alice v1-bug stopped", "bug-alice v1-bug started"]
         );
         control.set(&[]);
         manager.sync().await.unwrap();
@@ -383,11 +324,7 @@ async fn shutdown_cuts_a_slow_check_short() {
         let _ = stop.send(());
         run.await.unwrap();
 
-        assert!(
-            started.elapsed() < Duration::from_secs(5),
-            "stopping took {:?}",
-            started.elapsed()
-        );
+        assert!(started.elapsed() < Duration::from_secs(5), "stopping took {:?}", started.elapsed());
         // The Worker whose "started" report was cut short is still stopped and
         // reported, so the Workers card doesn't show it as running.
         assert_eq!(control.sent(), ["bug-alice v1-bug stopped"]);

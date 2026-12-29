@@ -33,11 +33,7 @@ pub struct Event {
 
 impl Event {
     pub fn new(step: &str, status: &str) -> Self {
-        Self {
-            step: step.to_string(),
-            status: status.to_string(),
-            ..Default::default()
-        }
+        Self { step: step.to_string(), status: status.to_string(), ..Default::default() }
     }
 
     pub fn attempt(mut self, attempt: u32, max_attempts: u32) -> Self {
@@ -79,10 +75,7 @@ impl BackendClient {
     pub fn new(base_url: &str) -> reqwest::Result<Self> {
         Ok(Self {
             base_url: base_url.trim_end_matches('/').to_string(),
-            http: reqwest::Client::builder()
-                .timeout(CALLBACK_TIMEOUT)
-                .pool_max_idle_per_host(64)
-                .build()?,
+            http: reqwest::Client::builder().timeout(CALLBACK_TIMEOUT).pool_max_idle_per_host(64).build()?,
         })
     }
 
@@ -96,12 +89,7 @@ impl BackendClient {
         if event.max_attempts == 0 {
             event.max_attempts = 1;
         }
-        self.send(
-            reqwest::Method::POST,
-            "/api/internal/events",
-            Some(json!(event)),
-        )
-        .await;
+        self.send(reqwest::Method::POST, "/api/internal/events", Some(json!(event))).await;
     }
 
     /// Adds a pending approval.
@@ -135,46 +123,30 @@ impl BackendClient {
             .await
             .map_err(|error| format!("GET /api/internal/bug-queues: {error}"))?;
         let status = response.status();
-        let data = read_capped(response)
-            .await
-            .map_err(|error| format!("GET /api/internal/bug-queues: {error}"))?;
+        let data = read_capped(response).await.map_err(|error| format!("GET /api/internal/bug-queues: {error}"))?;
         if status != reqwest::StatusCode::OK {
             return Err(format!("GET /api/internal/bug-queues: {}", status.as_u16()));
         }
-        serde_json::from_slice(&data)
-            .map_err(|error| format!("GET /api/internal/bug-queues: {error}"))
+        serde_json::from_slice(&data).map_err(|error| format!("GET /api/internal/bug-queues: {error}"))
     }
 
     /// Tells the API a Bug in Workflow Worker started or stopped, so the
     /// browser can show it.
-    pub async fn report_worker(
-        &self,
-        task_queue: &str,
-        identity: &str,
-        version: &str,
-        state: &str,
-    ) {
+    pub async fn report_worker(&self, task_queue: &str, identity: &str, version: &str, state: &str) {
         let body = json!({
             "task_queue": task_queue,
             "identity": identity,
             "version": version,
             "state": state,
         });
-        self.send(
-            reqwest::Method::POST,
-            "/api/internal/bug-workers",
-            Some(body),
-        )
-        .await;
+        self.send(reqwest::Method::POST, "/api/internal/bug-workers", Some(body)).await;
     }
 
     async fn send(&self, method: reqwest::Method, path: &str, body: Option<serde_json::Value>) {
         if self.base_url.is_empty() {
             return;
         }
-        let mut request = self
-            .http
-            .request(method.clone(), format!("{}{path}", self.base_url));
+        let mut request = self.http.request(method.clone(), format!("{}{path}", self.base_url));
         if let Some(body) = body {
             request = request.json(&body);
         }
@@ -184,10 +156,7 @@ impl BackendClient {
                 // Read to the end so the connection goes back to the pool.
                 let _ = read_capped(response).await;
                 if !status.is_success() {
-                    eprintln!(
-                        "API callback was rejected: {method} {path}: {}",
-                        status.as_u16()
-                    );
+                    eprintln!("API callback was rejected: {method} {path}: {}", status.as_u16());
                 }
             }
             Err(error) => eprintln!("API callback failed: {method} {path}: {error}"),

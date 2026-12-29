@@ -11,12 +11,8 @@ use banking_worker::{
     types::{STOP_TIMEOUT, TASK_QUEUE},
     workflow::AccountTransferWorkflow,
 };
-use temporalio_client::{
-    Client, ClientOptions, Connection, envconfig::LoadClientConfigProfileOptions,
-};
-use temporalio_common::data_converters::{
-    DataConverter, DefaultFailureConverter, PayloadConverter,
-};
+use temporalio_client::{Client, ClientOptions, Connection, envconfig::LoadClientConfigProfileOptions};
+use temporalio_common::data_converters::{DataConverter, DefaultFailureConverter, PayloadConverter};
 use temporalio_sdk::{Runtime, Worker, WorkerOptions};
 use tokio::{sync::oneshot, task::LocalSet};
 
@@ -33,11 +29,8 @@ async fn run() -> Result<(), Box<dyn std::error::Error>> {
     // Environment only: a developer's default CLI profile may point at a real
     // Cloud namespace.
     let runtime = Arc::new(Runtime::from_current_tokio(Default::default())?);
-    let (mut connection_options, mut client_options) = ClientOptions::load_from_config(
-        LoadClientConfigProfileOptions::builder()
-            .disable_file(true)
-            .build(),
-    )?;
+    let (mut connection_options, mut client_options) =
+        ClientOptions::load_from_config(LoadClientConfigProfileOptions::builder().disable_file(true).build())?;
     // On by default, this balances across every address a hostname resolves to
     // and doesn't fall back. Docker's host-gateway entry for host.docker.internal
     // includes an IPv6 address that can be unreachable, which fails the connection.
@@ -45,21 +38,15 @@ async fn run() -> Result<(), Box<dyn std::error::Error>> {
 
     if EncryptionCodec::enabled() {
         println!("Encrypting payloads");
-        client_options.data_converter = DataConverter::new(
-            PayloadConverter::default(),
-            DefaultFailureConverter::default(),
-            EncryptionCodec::new(),
-        );
+        client_options.data_converter =
+            DataConverter::new(PayloadConverter::default(), DefaultFailureConverter::default(), EncryptionCodec::new());
     }
 
     let connection = Connection::connect(connection_options).await?;
     let client = Client::new(connection, client_options)?;
 
     let backend = BackendClient::new(&backend_url)?;
-    let activities = Activities {
-        backend: backend.clone(),
-        bank: BankClient::new(&backend_url)?,
-    };
+    let activities = Activities { backend: backend.clone(), bank: BankClient::new(&backend_url)? };
 
     // The main Worker runs every scenario but Bug in Workflow, on the shared queue.
     let worker_options = WorkerOptions::new(task_queue.as_str())
@@ -106,8 +93,8 @@ async fn run() -> Result<(), Box<dyn std::error::Error>> {
 
 /// Resolves on SIGTERM or Ctrl-C.
 async fn shutdown_requested() {
-    let mut terminate = tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate())
-        .expect("can listen for SIGTERM");
+    let mut terminate =
+        tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate()).expect("can listen for SIGTERM");
     tokio::select! {
         _ = tokio::signal::ctrl_c() => {}
         _ = terminate.recv() => {}
@@ -115,8 +102,5 @@ async fn shutdown_requested() {
 }
 
 fn env_or(name: &str, default: &str) -> String {
-    std::env::var(name)
-        .ok()
-        .filter(|value| !value.is_empty())
-        .unwrap_or_else(|| default.to_string())
+    std::env::var(name).ok().filter(|value| !value.is_empty()).unwrap_or_else(|| default.to_string())
 }

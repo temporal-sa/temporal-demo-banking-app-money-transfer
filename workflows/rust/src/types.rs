@@ -70,11 +70,7 @@ impl BankRequest {
     }
 
     fn new(account: &str, amount: f64, idempotency_key: &str) -> Self {
-        Self {
-            account: account.to_string(),
-            amount,
-            idempotency_key: idempotency_key.to_string(),
-        }
+        Self { account: account.to_string(), amount, idempotency_key: idempotency_key.to_string() }
     }
 }
 

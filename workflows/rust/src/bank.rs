@@ -30,10 +30,7 @@ impl BankError {
     }
 
     fn unavailable(message: impl Into<String>) -> Self {
-        Self {
-            status: 503,
-            message: message.into(),
-        }
+        Self { status: 503, message: message.into() }
     }
 }
 
@@ -73,26 +70,14 @@ impl BankClient {
 
     /// Takes the amount out of the request's account and returns the bank's
     /// confirmation ID.
-    pub async fn withdraw(
-        &self,
-        transfer_id: &str,
-        request: &BankRequest,
-        attempt: u32,
-    ) -> Result<String, BankError> {
-        self.call("withdraw", transfer_id, money(request, attempt))
-            .await
+    pub async fn withdraw(&self, transfer_id: &str, request: &BankRequest, attempt: u32) -> Result<String, BankError> {
+        self.call("withdraw", transfer_id, money(request, attempt)).await
     }
 
     /// Puts the amount in the request's account and returns the bank's
     /// confirmation ID.
-    pub async fn deposit(
-        &self,
-        transfer_id: &str,
-        request: &BankRequest,
-        attempt: u32,
-    ) -> Result<String, BankError> {
-        self.call("deposit", transfer_id, money(request, attempt))
-            .await
+    pub async fn deposit(&self, transfer_id: &str, request: &BankRequest, attempt: u32) -> Result<String, BankError> {
+        self.call("deposit", transfer_id, money(request, attempt)).await
     }
 
     /// Reverses the withdrawal with this confirmation ID and returns the bank's
@@ -112,31 +97,13 @@ impl BankClient {
         self.call("undo-withdraw", transfer_id, body).await
     }
 
-    async fn call(
-        &self,
-        operation: &str,
-        transfer_id: &str,
-        body: Value,
-    ) -> Result<String, BankError> {
+    async fn call(&self, operation: &str, transfer_id: &str, body: Value) -> Result<String, BankError> {
         if self.base_url.is_empty() {
-            return Err(BankError::unavailable(
-                "BANKING_BACKEND_URL isn't set, so the bank can't be reached",
-            ));
+            return Err(BankError::unavailable("BANKING_BACKEND_URL isn't set, so the bank can't be reached"));
         }
-        let url = format!(
-            "{}/api/internal/bank/{operation}/{transfer_id}",
-            self.base_url
-        );
-        let unreachable = |error: reqwest::Error| {
-            BankError::unavailable(format!("The bank can't be reached: {error}"))
-        };
-        let response = self
-            .http
-            .post(url)
-            .json(&body)
-            .send()
-            .await
-            .map_err(unreachable)?;
+        let url = format!("{}/api/internal/bank/{operation}/{transfer_id}", self.base_url);
+        let unreachable = |error: reqwest::Error| BankError::unavailable(format!("The bank can't be reached: {error}"));
+        let response = self.http.post(url).json(&body).send().await.map_err(unreachable)?;
         let status = response.status().as_u16();
         // A reply cut short reads as no reply: an error status still fails
         // by its status, and a success fails for its missing confirmation ID.
@@ -144,19 +111,13 @@ impl BankClient {
         let reply: Reply = serde_json::from_slice(&data).unwrap_or_default();
 
         if status >= 400 {
-            let message = if reply.detail.is_empty() {
-                format!("The bank refused the {operation}")
-            } else {
-                reply.detail
-            };
+            let message =
+                if reply.detail.is_empty() { format!("The bank refused the {operation}") } else { reply.detail };
             return Err(BankError { status, message });
         }
         if reply.confirmation_id.is_empty() {
             // Without the ID, a later undo couldn't name the withdrawal.
-            return Err(BankError {
-                status: 502,
-                message: "The bank's reply had no confirmation ID".to_string(),
-            });
+            return Err(BankError { status: 502, message: "The bank's reply had no confirmation ID".to_string() });
         }
         Ok(reply.confirmation_id)
     }

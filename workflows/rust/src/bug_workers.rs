@@ -27,9 +27,7 @@ use tokio::{
 use crate::{
     activities::Activities,
     backend::{BackendClient, BugQueue},
-    bug_workflow::{
-        AccountTransferWorkflowRecoverableFailure, AccountTransferWorkflowRecoverableFailureFixed,
-    },
+    bug_workflow::{AccountTransferWorkflowRecoverableFailure, AccountTransferWorkflowRecoverableFailureFixed},
     types::STOP_TIMEOUT,
 };
 
@@ -43,13 +41,7 @@ const SYNC_INTERVAL: Duration = Duration::from_secs(2);
 /// The API, as the manager uses it.
 pub trait BugControl {
     fn bug_queues(&self) -> impl Future<Output = Result<Vec<BugQueue>, String>>;
-    fn report_worker(
-        &self,
-        task_queue: &str,
-        identity: &str,
-        version: &str,
-        state: &str,
-    ) -> impl Future<Output = ()>;
+    fn report_worker(&self, task_queue: &str, identity: &str, version: &str, state: &str) -> impl Future<Output = ()>;
 }
 
 impl BugControl for BackendClient {
@@ -113,16 +105,7 @@ impl<C: BugControl> BugWorkerManager<C> {
     /// A manager whose Workers use this client and these Activities.
     pub fn new(runtime: Arc<Runtime>, client: Client, activities: Activities, control: C) -> Self {
         let (crashes, crashed) = mpsc::unbounded_channel();
-        Self {
-            runtime,
-            client,
-            activities,
-            control,
-            running: HashMap::new(),
-            next_id: 0,
-            crashes,
-            crashed,
-        }
+        Self { runtime, client, activities, control, running: HashMap::new(), next_id: 0, crashes, crashed }
     }
 
     /// Checks the API every two seconds until `shutdown` completes, then stops
@@ -162,13 +145,8 @@ impl<C: BugControl> BugWorkerManager<C> {
         while let Ok(crash) = self.crashed.try_recv() {
             self.on_crash(crash).await;
         }
-        let wanted: HashMap<String, String> = self
-            .control
-            .bug_queues()
-            .await?
-            .into_iter()
-            .map(|queue| (queue.task_queue, queue.version))
-            .collect();
+        let wanted: HashMap<String, String> =
+            self.control.bug_queues().await?.into_iter().map(|queue| (queue.task_queue, queue.version)).collect();
 
         let outdated: Vec<String> = self
             .running
@@ -192,19 +170,12 @@ impl<C: BugControl> BugWorkerManager<C> {
 
     /// The queues with a Worker now, and each one's version.
     pub fn running(&self) -> HashMap<String, String> {
-        self.running
-            .iter()
-            .map(|(queue, worker)| (queue.clone(), worker.version.clone()))
-            .collect()
+        self.running.iter().map(|(queue, worker)| (queue.clone(), worker.version.clone())).collect()
     }
 
     async fn start(&mut self, queue: &str, version: &str) -> Result<(), String> {
         let fixed = version == FIXED_VERSION;
-        let identity = format!(
-            "{}{}",
-            if fixed { "v2-fixed@" } else { "v1-bug@" },
-            process_name()
-        );
+        let identity = format!("{}{}", if fixed { "v2-fixed@" } else { "v1-bug@" }, process_name());
         // Few slots and pollers: one browser's transfers need little, and each of
         // these Workers holds open long polls to Temporal, up to
         // BANKING_MAX_BUG_WORKERS of them per process.
@@ -228,8 +199,7 @@ impl<C: BugControl> BugWorkerManager<C> {
         }
         .map_err(|error| error.to_string())?
         .build();
-        let worker = Worker::new(&self.runtime, self.client.clone(), options)
-            .map_err(|error| error.to_string())?;
+        let worker = Worker::new(&self.runtime, self.client.clone(), options).map_err(|error| error.to_string())?;
 
         self.next_id += 1;
         let id = self.next_id;
@@ -238,8 +208,7 @@ impl<C: BugControl> BugWorkerManager<C> {
         let stopping = Rc::new(Cell::new(false));
         let (stop, stop_requested) = oneshot::channel();
         let done = tokio::task::spawn_local({
-            let (stopping, crashes, queue) =
-                (stopping.clone(), self.crashes.clone(), queue.to_string());
+            let (stopping, crashes, queue) = (stopping.clone(), self.crashes.clone(), queue.to_string());
             async move {
                 let result = worker.run_until(stop_requested).await;
                 if !stopping.get() {
@@ -247,15 +216,9 @@ impl<C: BugControl> BugWorkerManager<C> {
                         Ok(()) => "the Worker stopped".to_string(),
                         Err(error) => error.to_string(),
                     };
-                    let _ = crashes.send(Crash {
-                        task_queue: queue,
-                        id,
-                        error,
-                    });
+                    let _ = crashes.send(Crash { task_queue: queue, id, error });
                 } else if let Err(error) = result {
-                    eprintln!(
-                        "Bug in Workflow: the Worker on {queue} stopped with an error: {error}"
-                    );
+                    eprintln!("Bug in Workflow: the Worker on {queue} stopped with an error: {error}");
                 }
             }
         });
@@ -277,9 +240,7 @@ impl<C: BugControl> BugWorkerManager<C> {
         // report short, stop_all still stops it and reports it stopped. Every
         // report comes from the manager in turn, so "started" still comes
         // before that Worker's "stopped".
-        self.control
-            .report_worker(queue, &identity, version, "started")
-            .await;
+        self.control.report_worker(queue, &identity, version, "started").await;
         println!("Bug in Workflow: started a Worker {identity} on {queue}");
         Ok(())
     }
@@ -298,22 +259,9 @@ impl<C: BugControl> BugWorkerManager<C> {
         if self.running.get(&crash.task_queue).map(|worker| worker.id) != Some(crash.id) {
             return;
         }
-        let worker = self
-            .running
-            .remove(&crash.task_queue)
-            .expect("checked above");
-        eprintln!(
-            "Bug in Workflow: the Worker {} on {} crashed: {}",
-            worker.identity, crash.task_queue, crash.error
-        );
-        self.control
-            .report_worker(
-                &crash.task_queue,
-                &worker.identity,
-                &worker.version,
-                "stopped",
-            )
-            .await;
+        let worker = self.running.remove(&crash.task_queue).expect("checked above");
+        eprintln!("Bug in Workflow: the Worker {} on {} crashed: {}", worker.identity, crash.task_queue, crash.error);
+        self.control.report_worker(&crash.task_queue, &worker.identity, &worker.version, "stopped").await;
     }
 
     /// Stops the queue's Worker. The Worker stays in the map until it has
@@ -333,12 +281,8 @@ impl<C: BugControl> BugWorkerManager<C> {
     async fn stop_all(&mut self) {
         let workers: Vec<_> = self.running.drain().collect();
         let control = &self.control;
-        futures::future::join_all(
-            workers
-                .into_iter()
-                .map(|(queue, worker)| Self::stop_worker(control, queue, worker)),
-        )
-        .await;
+        futures::future::join_all(workers.into_iter().map(|(queue, worker)| Self::stop_worker(control, queue, worker)))
+            .await;
     }
 
     async fn stop_worker(control: &C, queue: String, mut worker: BugWorker) {
@@ -348,21 +292,12 @@ impl<C: BugControl> BugWorkerManager<C> {
     }
 
     async fn report_stopped(control: &C, queue: &str, worker: &BugWorker) {
-        control
-            .report_worker(queue, &worker.identity, &worker.version, "stopped")
-            .await;
-        println!(
-            "Bug in Workflow: stopped a Worker {} on {queue}",
-            worker.identity
-        );
+        control.report_worker(queue, &worker.identity, &worker.version, "stopped").await;
+        println!("Bug in Workflow: stopped a Worker {} on {queue}", worker.identity);
     }
 }
 
 /// pid@host, as the SDK's own default Worker identity has it.
 fn process_name() -> String {
-    format!(
-        "{}@{}",
-        std::process::id(),
-        gethostname::gethostname().to_string_lossy()
-    )
+    format!("{}@{}", std::process::id(), gethostname::gethostname().to_string_lossy())
 }

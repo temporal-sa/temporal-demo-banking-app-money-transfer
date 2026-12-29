@@ -12,26 +12,16 @@ use temporalio_macros::activities;
 use temporalio_sdk::{
     ApplicationFailure, Runtime,
     activities::{ActivityContext, ActivityError},
-    testing::{
-        DevServerLogLevel, EphemeralExe, LocalServer, LocalWorkflowEnvironmentOptions,
-        WorkflowEnvironment,
-    },
+    testing::{DevServerLogLevel, EphemeralExe, LocalServer, LocalWorkflowEnvironmentOptions, WorkflowEnvironment},
 };
 use wiremock::{Mock, MockServer, ResponseTemplate, matchers::method};
 
 pub fn small() -> TransferInput {
-    TransferInput {
-        amount: 100.0,
-        from_account: "ACC-001".to_string(),
-        to_account: "ACC-002".to_string(),
-    }
+    TransferInput { amount: 100.0, from_account: "ACC-001".to_string(), to_account: "ACC-002".to_string() }
 }
 
 pub fn large() -> TransferInput {
-    TransferInput {
-        amount: 1_500.0,
-        ..small()
-    }
+    TransferInput { amount: 1_500.0, ..small() }
 }
 
 /// Starts a Temporal dev server for one test, with the Step Search Attribute
@@ -45,16 +35,11 @@ pub async fn dev_server() -> WorkflowEnvironment<LocalServer> {
     };
     let options = LocalWorkflowEnvironmentOptions::builder()
         .server_executable(executable)
-        .extra_args(vec![
-            "--search-attribute".to_string(),
-            "Step=Keyword".to_string(),
-        ])
+        .extra_args(vec!["--search-attribute".to_string(), "Step=Keyword".to_string()])
         .startup_timeout(Duration::from_secs(30))
         .log_level(DevServerLogLevel::Error)
         .build();
-    WorkflowEnvironment::start_local(options)
-        .await
-        .expect("the dev server starts")
+    WorkflowEnvironment::start_local(options).await.expect("the dev server starts")
 }
 
 pub fn runtime() -> Runtime {
@@ -91,11 +76,7 @@ impl FakeActivities {
 #[activities]
 impl FakeActivities {
     #[activity(name = "Validate")]
-    pub async fn validate(
-        self: Arc<Self>,
-        _ctx: ActivityContext,
-        _input: TransferInput,
-    ) -> Result<(), ActivityError> {
+    pub async fn validate(self: Arc<Self>, _ctx: ActivityContext, _input: TransferInput) -> Result<(), ActivityError> {
         self.record("validate");
         Ok(())
     }
@@ -107,14 +88,8 @@ impl FakeActivities {
         request: BankRequest,
     ) -> Result<BankConfirmation, ActivityError> {
         self.record("withdraw");
-        self.state
-            .lock()
-            .unwrap()
-            .keys
-            .push(request.idempotency_key);
-        Ok(BankConfirmation {
-            confirmation_id: "CONF-W".to_string(),
-        })
+        self.state.lock().unwrap().keys.push(request.idempotency_key);
+        Ok(BankConfirmation { confirmation_id: "CONF-W".to_string() })
     }
 
     #[activity(name = "Deposit")]
@@ -124,11 +99,7 @@ impl FakeActivities {
         request: BankRequest,
     ) -> Result<BankConfirmation, ActivityError> {
         self.record("deposit");
-        self.state
-            .lock()
-            .unwrap()
-            .keys
-            .push(request.idempotency_key);
+        self.state.lock().unwrap().keys.push(request.idempotency_key);
         tokio::time::sleep(self.deposit_takes).await;
         if self.deposit_fails {
             return Err(ActivityError::application(
@@ -138,9 +109,7 @@ impl FakeActivities {
                     .build(),
             ));
         }
-        Ok(BankConfirmation {
-            confirmation_id: "CONF-D".to_string(),
-        })
+        Ok(BankConfirmation { confirmation_id: "CONF-D".to_string() })
     }
 
     #[activity(name = "UndoWithdraw")]
@@ -151,9 +120,7 @@ impl FakeActivities {
     ) -> Result<BankConfirmation, ActivityError> {
         self.record("undoWithdraw");
         self.state.lock().unwrap().undone = withdrawal.confirmation_id;
-        Ok(BankConfirmation {
-            confirmation_id: "CONF-U".to_string(),
-        })
+        Ok(BankConfirmation { confirmation_id: "CONF-U".to_string() })
     }
 
     #[activity(name = "SendNotification")]
@@ -177,10 +144,7 @@ impl FakeActivities {
     }
 
     #[activity(name = "RemoveApproval")]
-    pub async fn remove_approval(
-        self: Arc<Self>,
-        _ctx: ActivityContext,
-    ) -> Result<(), ActivityError> {
+    pub async fn remove_approval(self: Arc<Self>, _ctx: ActivityContext) -> Result<(), ActivityError> {
         self.record("removeApproval");
         Ok(())
     }
@@ -192,21 +156,14 @@ impl FakeActivities {
 pub async fn fake_api(deposit_fails: bool) -> MockServer {
     let server = MockServer::start().await;
     if deposit_fails {
-        Mock::given(wiremock::matchers::path_regex(
-            "^/api/internal/bank/deposit/",
-        ))
-        .respond_with(
-            ResponseTemplate::new(422).set_body_string(r#"{"detail":"Account is invalid"}"#),
-        )
-        .with_priority(1)
-        .mount(&server)
-        .await;
+        Mock::given(wiremock::matchers::path_regex("^/api/internal/bank/deposit/"))
+            .respond_with(ResponseTemplate::new(422).set_body_string(r#"{"detail":"Account is invalid"}"#))
+            .with_priority(1)
+            .mount(&server)
+            .await;
     }
     Mock::given(wiremock::matchers::path_regex("^/api/internal/bank/"))
-        .respond_with(
-            ResponseTemplate::new(200)
-                .set_body_string(r#"{"status":"ok","confirmation_id":"CONF-1"}"#),
-        )
+        .respond_with(ResponseTemplate::new(200).set_body_string(r#"{"status":"ok","confirmation_id":"CONF-1"}"#))
         .with_priority(2)
         .mount(&server)
         .await;
