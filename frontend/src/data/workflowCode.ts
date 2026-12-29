@@ -399,7 +399,7 @@ const typescriptBugCode: CodeLine[] = [
 const javaCode: CodeLine[] = [
   { text: "public class AccountTransferWorkflowImpl implements AccountTransferWorkflow {", indent: 0 },
   { text: "  // This demo uses Temporal's default Retry Policy: https://docs.temporal.io/encyclopedia/retry-policies", indent: 1, isComment: true, retryPolicy: true },
-  { text: "  // Settings: approval limit and Activity timeout", indent: 1, isComment: true, foldHeader: "settings" },
+  { text: "  // region Settings: approval limit and Activity timeout", indent: 1, isComment: true, foldHeader: "settings" },
   { text: "  static final double APPROVAL_LIMIT = 1_000;", indent: 1, fold: "settings" },
   { text: "  static final int APPROVAL_SECONDS = 30;", indent: 1, fold: "settings" },
   { text: "  static final SearchAttributeKey<String> STEP = SearchAttributeKey.forKeyword(\"Step\");", indent: 1, fold: "settings" },
@@ -409,6 +409,7 @@ const javaCode: CodeLine[] = [
   { text: "      .build();", indent: 3, fold: "settings" },
   { text: "", indent: 0, isBlank: true, fold: "settings" },
   { text: "  private final TransferActivities activities = Workflow.newActivityStub(TransferActivities.class, ACTIVITY_OPTIONS);", indent: 1, fold: "settings" },
+  { text: "  // endregion", indent: 1, isComment: true, fold: "settings" },
   { text: "", indent: 0, isBlank: true },
   { text: "  @Override", indent: 1, isDecorator: true },
   { text: "  public TransferResult transfer(TransferInput input) {", indent: 1 },
@@ -453,7 +454,7 @@ const javaCode: CodeLine[] = [
   { text: "    return result;", indent: 2 },
   { text: "  }", indent: 1 },
   { text: "", indent: 0, isBlank: true },
-  { text: "  // A bank employee's decision arrives as a Signal. Helpers are below.", indent: 1, isComment: true, foldHeader: "approval" },
+  { text: "  // region A bank employee's decision arrives as a Signal. Helpers are below.", indent: 1, isComment: true, foldHeader: "approval" },
   { text: "  private Boolean approved = null; // null until a bank employee decides", indent: 1, fold: "approval" },
   { text: "", indent: 0, isBlank: true, fold: "approval" },
   { text: "  @Override", indent: 1, isDecorator: true, fold: "approval" },
@@ -469,6 +470,7 @@ const javaCode: CodeLine[] = [
   { text: "  private void setStep(String step) {", indent: 1, fold: "approval" },
   { text: "    Workflow.upsertTypedSearchAttributes(STEP.valueSet(step));", indent: 2, fold: "approval" },
   { text: "  }", indent: 1, fold: "approval" },
+  { text: "  // endregion", indent: 1, isComment: true, fold: "approval" },
   { text: "}", indent: 0 },
 ];
 
