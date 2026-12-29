@@ -14,6 +14,7 @@ import io.temporal.workflow.Workflow;
 import java.time.Duration;
 
 public class AccountTransferWorkflowImpl implements AccountTransferWorkflow {
+    // Settings: approval limit, Activity timeout and retries
     static final double APPROVAL_LIMIT = 1_000;
     static final int APPROVAL_SECONDS = 30;
     static final SearchAttributeKey<String> STEP = SearchAttributeKey.forKeyword("Step");
@@ -82,7 +83,7 @@ public class AccountTransferWorkflowImpl implements AccountTransferWorkflow {
         approved = false;
     }
 
-    /** Records the step in the Step Search Attribute, so it can be filtered on in the Temporal UI. */
+    // Helpers
     private void setStep(String step) {
         Workflow.upsertTypedSearchAttributes(STEP.valueSet(step));
     }

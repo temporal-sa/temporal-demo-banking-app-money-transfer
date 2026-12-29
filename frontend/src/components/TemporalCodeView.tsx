@@ -287,13 +287,15 @@ export function TemporalCodeView({ events, scenario, language, onLanguageChange 
   // scenario goes back to the default.
   const run = `${scenario}:${events[0]?.transfer_id ?? ''}`
   // By default a fold is open when its lines matter to this scenario or transfer:
-  // one of its steps has reported, or the scenario is about that step.
+  // one of its steps has reported, the scenario is about that step, or it holds
+  // the Retry Policy comment while a step is retrying.
   const opensByDefault = (fold: string) =>
     code.lines.some(
       (line) =>
         line.fold === fold &&
-        line.step !== undefined &&
-        (events.some((e) => e.step === line.step) || SCENARIO_STEPS[scenario]?.includes(line.step))
+        ((retrying && line.retryPolicy) ||
+          (line.step !== undefined &&
+            (events.some((e) => e.step === line.step) || SCENARIO_STEPS[scenario]?.includes(line.step))))
     )
   const isOpen = (fold: string) => toggled[`${run}:${language}:${fold}`] ?? opensByDefault(fold)
   const toggle = (fold: string) =>

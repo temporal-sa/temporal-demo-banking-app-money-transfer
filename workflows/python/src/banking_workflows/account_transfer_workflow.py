@@ -12,6 +12,7 @@ with workflow.unsafe.imports_passed_through():
     from banking_workflows.activities import TransferActivities
     from banking_workflows.models import BankRequest, TransferInput, TransferResult
 
+# Settings: approval limit, Activity timeout and retries
 APPROVAL_LIMIT = 1_000
 APPROVAL_SECONDS = 30
 
@@ -82,20 +83,16 @@ class AccountTransferWorkflow:
         self.decided, self.approved = True, False
 
 
+# Helpers
 def execute_activity(activity, *args):
-    """Runs an Activity with the options every Activity in this demo uses."""
     return workflow.execute_activity_method(activity, args=args, start_to_close_timeout=START_TO_CLOSE)
 
 
 def set_step(step: str) -> None:
-    """Records the step in the Step Search Attribute, so it can be filtered on
-    in the Temporal UI."""
     workflow.upsert_search_attributes([STEP.value_set(step)])
 
 
 def reason(err: ActivityError) -> str:
-    """The bank's message inside an Activity failure, without the "Activity
-    task failed" wrapping."""
     if isinstance(err.cause, ApplicationError):
         return err.cause.message
     return str(err)
