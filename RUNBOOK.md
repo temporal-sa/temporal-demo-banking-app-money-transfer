@@ -26,7 +26,9 @@ The demo makes five problems visible:
 
 ### On tmprl-demo.cloud
 
-The catalog runs this demo at https://banking-app.tmprl-demo.cloud on a Temporal Cloud Namespace, with the Go Worker on the default `MoneyTransfer` Task Queue.
+The catalog runs this demo at https://banking-app.tmprl-demo.cloud on a Temporal Cloud Namespace, with the Go Worker on the default `MoneyTransfer` Task Queue. You sign in with Temporal SSO. It runs two parts built from this repository: the Go server (`docker/server.Dockerfile`), which serves the app and its API on port 8000 and the Worker's callbacks on internal port 8001, and the Go Worker (`docker/worker-go.Dockerfile`).
+
+The public read-only Temporal UI is off, so on the shared demo **Temporal UI** and **Open execution** open Temporal Cloud and need access to the Namespace. In a crashable environment, they open that environment's own Temporal UI.
 
 Each browser gets its own demo. Your scenario, transfers and **Bank operations** approvals are yours alone, and a new browser starts on **Happy Path**. Tabs and windows in one browser profile share a demo; a private window or another browser starts a new one. Other presenters can still see your transfers in the Temporal UI, because everyone shares the Namespace.
 
@@ -54,7 +56,7 @@ make demo             # local dev server
 make demo ENCRYPT=1   # local, with payload encryption and a codec server
 ```
 
-`make demo` returns once every service is up and prints the URLs. Stop everything with `make down`.
+`make demo` runs the Python Worker; `make demo WORKER=go` matches the Worker on tmprl-demo.cloud. It returns once every service is up and prints the URLs. Stop everything with `make down`.
 
 Open http://localhost:8000. A healthy start shows the **Customer app** tab with a phone on **My Accounts** and a total balance of $180,000.00, **Scenario: Happy Path** and **Temporal UI** buttons in the top-right corner, a **Behind the scenes** panel that reads "Start a transfer to see what happens behind the scenes", and the **Workflow code** panel. The Temporal UI is at http://localhost:8233.
 
@@ -273,7 +275,7 @@ except ActivityError as err:
 
 **When to use it:** during the Human-in-the-Loop section, or when someone asks how the Workflow waits for the back office.
 
-**Where it is:** [`workflows/python/src/banking_workflows/account_transfer_workflow.py` lines 38–49](workflows/python/src/banking_workflows/account_transfer_workflow.py#L38-L49) (`code -g workflows/python/src/banking_workflows/account_transfer_workflow.py:38`) and the Signal handlers at [lines 76–82](workflows/python/src/banking_workflows/account_transfer_workflow.py#L76-L82). **Approve** sends the Signal from the Go server, in [`server/internal/httpapi/approvals.go` lines 58–73](https://github.com/temporal-sa/temporal-demo-banking-app-money-transfer/blob/732e40ddc86f1643882d5a90b0da6404625cf9d2/server/internal/httpapi/approvals.go#L58-L73) (`code -g server/internal/httpapi/approvals.go:58`), through [`server/internal/temporal/client.go` lines 46–49](https://github.com/temporal-sa/temporal-demo-banking-app-money-transfer/blob/80b5da138e759d5cc4ebdebf7960ca5ac8202b75/server/internal/temporal/client.go#L46-L49).
+**Where it is:** [`workflows/python/src/banking_workflows/account_transfer_workflow.py` lines 38–49](workflows/python/src/banking_workflows/account_transfer_workflow.py#L38-L49) (`code -g workflows/python/src/banking_workflows/account_transfer_workflow.py:38`) and the Signal handlers at [lines 76–82](workflows/python/src/banking_workflows/account_transfer_workflow.py#L76-L82). **Approve** sends the Signal from the Go server, in [`server/internal/httpapi/approvals.go` lines 64–77](server/internal/httpapi/approvals.go#L64-L77) (`code -g server/internal/httpapi/approvals.go:64`), through [`server/internal/temporal/client.go` lines 46–49](server/internal/temporal/client.go#L46-L49).
 
 ```python
 if input.amount > APPROVAL_LIMIT:
@@ -342,7 +344,7 @@ if SIMULATE_BUG:
 
 **When to use it:** during the Advanced Visibility section, or when someone asks how operations would find stuck transfers.
 
-**Where it is:** [`workflows/python/src/banking_workflows/account_transfer_workflow.py` line 20](workflows/python/src/banking_workflows/account_transfer_workflow.py#L20) and [lines 89–90](workflows/python/src/banking_workflows/account_transfer_workflow.py#L89-L90) (`code -g workflows/python/src/banking_workflows/account_transfer_workflow.py:89`); the attribute is created by the `temporal` service's `--search-attribute Step=Keyword` flag in [`docker-compose.yml` line 40](https://github.com/temporal-sa/temporal-demo-banking-app-money-transfer/blob/80b5da138e759d5cc4ebdebf7960ca5ac8202b75/docker-compose.yml#L40), or without Docker in [`scripts/start.sh` line 143](https://github.com/temporal-sa/temporal-demo-banking-app-money-transfer/blob/f56789c080051664509ba6ca924e4b90b1fc4cc9/scripts/start.sh#L143)
+**Where it is:** [`workflows/python/src/banking_workflows/account_transfer_workflow.py` line 20](workflows/python/src/banking_workflows/account_transfer_workflow.py#L20) and [lines 89–90](workflows/python/src/banking_workflows/account_transfer_workflow.py#L89-L90) (`code -g workflows/python/src/banking_workflows/account_transfer_workflow.py:89`); the attribute is created by the `temporal` service's `--search-attribute Step=Keyword` flag in [`docker-compose.yml` line 43](docker-compose.yml#L43), or without Docker in [`scripts/start.sh` line 151](scripts/start.sh#L151)
 
 ```python
 STEP = SearchAttributeKey.for_keyword("Step")
@@ -436,7 +438,7 @@ When someone asks what they'd change for their own system, these are the parts t
 - **The bank is simulated.** [`server/internal/httpapi/bank.go`](server/internal/httpapi/bank.go): the app's server plays the bank. It fails a withdrawal with 503 on attempts 1 to 4 in API Downtime and a deposit with 422 in Invalid Account. The Activities call it over HTTP, in [`workflows/python/src/banking_workflows/bank.py`](workflows/python/src/banking_workflows/bank.py), as they would call a real bank's API.
 - **The scenario picks the Workflow Type.** [`server/internal/httpapi/public.go` lines 65–78](server/internal/httpapi/public.go#L65-L78) maps each scenario to a Workflow Type. In every SDK, five scenarios run the same transfer Workflow and the fake bank makes the difference; Bug in Workflow has its own Workflow so the bug can be fixed during the demo. A real system has one transfer Workflow.
 - **The UI events.** [`workflows/python/src/banking_workflows/backend.py`](workflows/python/src/banking_workflows/backend.py): Activities post their progress to the server's internal port, by Workflow ID, so the screen can animate. The pending-approval list in **Bank operations** is kept the same way.
-- **The browser sessions.** [`server/internal/session/store.go`](https://github.com/temporal-sa/temporal-demo-banking-app-money-transfer/blob/732e40ddc86f1643882d5a90b0da6404625cf9d2/server/internal/session/store.go): the server keeps each browser's scenario and transfers in memory, so presenters sharing a deployment don't collide, and forgets them after 30 idle minutes. A real app has its own users and stores transfers in a database.
+- **The browser sessions.** [`server/internal/session/store.go`](server/internal/session/store.go): the server keeps each browser's scenario and transfers in memory, so presenters sharing a deployment don't collide, and forgets them after 30 idle minutes. A real app has its own users and stores transfers in a database.
 - **The limits.** The rate limits and the cap of three transfers in progress per browser protect a public demo's Temporal usage; the README's [Limits for public traffic](README.md#limits-for-public-traffic) lists them. A real bank sets its own.
 - **The progress sleeps.** The Python Workflow has none. The validate and notification Activities each wait a second, so the audience can follow along, and a real transfer wouldn't.
 - **The encryption key.** [`workflows/python/src/banking_workflows/codec.py` lines 16–18](https://github.com/temporal-sa/temporal-demo-banking-app-money-transfer/blob/4f38b74a1f168848761bdded762bff51cf6bf0d2/workflows/python/src/banking_workflows/codec.py#L16-L18).
