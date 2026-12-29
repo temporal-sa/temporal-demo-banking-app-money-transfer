@@ -21,15 +21,15 @@ const APPROVAL_SECONDS = 30;
 
 const STEP = defineSearchAttributeKey('Step', SearchAttributeType.KEYWORD);
 
-export type Activities = ReturnType<typeof createActivities>;
-export const activityOptions: ActivityOptions = { startToCloseTimeout: '5 seconds' };
-const activities = proxyActivities<Activities>(activityOptions);
-
 export const approveTransfer = defineSignal('approveTransfer');
 export const denyTransfer = defineSignal('denyTransfer');
 
 /** The Task Queue used when TEMPORAL_TASK_QUEUE is not set. */
 export const TASK_QUEUE = 'MoneyTransfer';
+
+export type Activities = ReturnType<typeof createActivities>;
+export const activityOptions: ActivityOptions = { startToCloseTimeout: '5 seconds' };
+const activities = proxyActivities<Activities>(activityOptions);
 
 /**
  * Moves money from one account to another. Every scenario but Bug in Workflow
