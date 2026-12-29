@@ -153,7 +153,7 @@ class BackendClient:
                         path,
                         response.status,
                     )
-        except Exception as err:  # Best effort. A cancellation still stops the call.
+        except Exception as err:  # noqa: BLE001 - best effort. A cancellation still stops the call.
             self.logger.warning(
                 "API callback failed: method=%s path=%s error=%s", method, path, repr(err)
             )

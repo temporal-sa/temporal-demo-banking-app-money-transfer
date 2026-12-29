@@ -7,9 +7,10 @@ Workers use, so they are camelCase.
 
 from __future__ import annotations
 
+from collections.abc import Awaitable
 from dataclasses import dataclass
 from datetime import timedelta
-from typing import Any, Awaitable, TypeVar
+from typing import Any
 
 from temporalio import workflow
 from temporalio.types import MethodAsyncNoParam, MethodAsyncSingleParam
@@ -17,20 +18,17 @@ from temporalio.types import MethodAsyncNoParam, MethodAsyncSingleParam
 # The Task Queue used when TEMPORAL_TASK_QUEUE is not set.
 TASK_QUEUE = "MoneyTransfer"
 
-A = TypeVar("A")
-T = TypeVar("T")
-
 # This demo uses Temporal's default Retry Policy. To adjust retries, set a RetryPolicy.
 # See https://docs.temporal.io/encyclopedia/retry-policies
 START_TO_CLOSE = timedelta(seconds=5)
 
 
-def execute_activity(fn: MethodAsyncSingleParam[Any, A, T], arg: A) -> Awaitable[T]:
+def execute_activity[A, T](fn: MethodAsyncSingleParam[Any, A, T], arg: A) -> Awaitable[T]:
     """Runs an Activity from a Workflow with the options every Activity uses."""
     return workflow.execute_activity_method(fn, arg, start_to_close_timeout=START_TO_CLOSE)
 
 
-def execute_activity_no_arg(fn: MethodAsyncNoParam[Any, T]) -> Awaitable[T]:
+def execute_activity_no_arg[T](fn: MethodAsyncNoParam[Any, T]) -> Awaitable[T]:
     """Runs an Activity that takes no argument, with the same options."""
     return workflow.execute_activity_method(fn, start_to_close_timeout=START_TO_CLOSE)
 

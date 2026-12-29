@@ -1,4 +1,4 @@
-FROM mcr.microsoft.com/dotnet/sdk:10.0 AS build
+FROM mcr.microsoft.com/dotnet/sdk:11.0 AS build
 
 WORKDIR /src
 COPY workflows/dotnet/BankingWorker.csproj ./
@@ -14,7 +14,7 @@ RUN dotnet publish BankingWorker.csproj -c Release -o /app --use-current-runtime
 FROM build AS test
 RUN dotnet test Tests/BankingWorker.Tests.csproj -c Release
 
-FROM mcr.microsoft.com/dotnet/runtime:10.0
+FROM mcr.microsoft.com/dotnet/runtime:11.0
 WORKDIR /app
 COPY --from=build /app .
 

@@ -1,7 +1,7 @@
 # The banking demo's server: the SPA and the browser API on 8000, the Worker's
 # callbacks on 8001. Build from the repository root.
 
-FROM node:22-slim AS frontend
+FROM node:26-slim AS frontend
 WORKDIR /app
 COPY frontend/package.json frontend/package-lock.json ./
 RUN npm ci

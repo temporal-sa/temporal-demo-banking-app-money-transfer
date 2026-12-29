@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import asyncio
 from datetime import timedelta
 
 from temporalio import workflow
@@ -11,6 +10,7 @@ from temporalio.exceptions import ActivityError, ApplicationError, is_cancelled_
 
 with workflow.unsafe.imports_passed_through():
     from banking_workflows.activities import TransferActivities
+
     # execute_activity() runs each Activity with the START_TO_CLOSE timeout. Retries use
     # Temporal's default Retry Policy; see models.py.
     from banking_workflows.models import (
@@ -61,7 +61,7 @@ class AccountTransferWorkflow:
                 await workflow.wait_condition(
                     lambda: self.decided, timeout=timedelta(seconds=APPROVAL_SECONDS)
                 )
-            except asyncio.TimeoutError:
+            except TimeoutError:
                 await execute_activity_no_arg(TransferActivities.remove_approval)
                 raise ApplicationError(
                     f"Approval not received within {APPROVAL_SECONDS} seconds",

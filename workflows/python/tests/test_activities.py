@@ -6,7 +6,7 @@ import dataclasses
 import json
 import logging
 import time
-from typing import AsyncIterator, Awaitable, Callable
+from collections.abc import AsyncIterator, Awaitable, Callable
 
 import pytest
 import pytest_asyncio
@@ -27,7 +27,7 @@ DEPOSIT = BankRequest(account="ACC-002", amount=100, idempotencyKey="key-1")
 
 
 @pytest_asyncio.fixture
-async def servers() -> AsyncIterator[Callable[[Callable[[Callback], "tuple[int, str] | None"]], Awaitable[FakeServer]]]:
+async def servers() -> AsyncIterator[Callable[[Callable[[Callback], tuple[int, str] | None]], Awaitable[FakeServer]]]:
     """Starts fake servers, and closes them after the test."""
     started: list[FakeServer] = []
     clients: list[BackendClient | BankClient] = []

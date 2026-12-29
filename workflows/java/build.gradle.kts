@@ -7,8 +7,13 @@ application {
     mainClass.set("banking.BankingWorker")
     applicationName = "worker"
     // gRPC's Netty loads a native library. Since JDK 24 the JVM warns about this
-    // unless native access is granted.
-    applicationDefaultJvmArgs = listOf("--enable-native-access=ALL-UNNAMED")
+    // unless native access is granted. protobuf-java, which the Temporal SDK
+    // uses, calls sun.misc.Unsafe memory methods, which the JVM also warns about
+    // unless they are allowed.
+    applicationDefaultJvmArgs = listOf(
+        "--enable-native-access=ALL-UNNAMED",
+        "--sun-misc-unsafe-memory-access=allow",
+    )
 }
 
 repositories {
@@ -33,6 +38,6 @@ tasks.test {
 
 java {
     toolchain {
-        languageVersion.set(JavaLanguageVersion.of(25))
+        languageVersion.set(JavaLanguageVersion.of(27))
     }
 }

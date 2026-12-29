@@ -1,12 +1,12 @@
-FROM ghcr.io/roadrunner-server/roadrunner:3.5.0 AS roadrunner
+FROM ghcr.io/roadrunner-server/roadrunner:3.5.1 AS roadrunner
 FROM composer:2.11.4 AS composer
 
-# Alpine's PHP 8.4 packages, so the test stage gets the gRPC extension the
+# Alpine's PHP 8.5 packages, so the test stage gets the gRPC extension the
 # Temporal client needs without compiling it.
-FROM alpine:3.23.8 AS base
-RUN apk add --no-cache php84 php84-ctype php84-curl php84-iconv php84-mbstring php84-openssl \
-        php84-pcntl php84-phar php84-posix php84-sockets php84-tokenizer \
-    && ln -s /usr/bin/php84 /usr/local/bin/php
+FROM alpine:3.25.1 AS base
+RUN apk add --no-cache php85 php85-ctype php85-curl php85-iconv php85-mbstring php85-openssl \
+        php85-pcntl php85-phar php85-posix php85-sockets php85-tokenizer \
+    && ln -s /usr/bin/php85 /usr/local/bin/php
 COPY --from=roadrunner /usr/bin/rr /usr/local/bin/rr
 WORKDIR /app
 
@@ -23,7 +23,7 @@ FROM base AS test
 ARG TARGETARCH
 # gcompat runs the test server's glibc build on Alpine. bcmath lets protobuf
 # read the saved histories' JSON.
-RUN apk add --no-cache php84-pecl-grpc php84-bcmath php84-dom php84-xml php84-xmlwriter php84-simplexml \
+RUN apk add --no-cache php85-pecl-grpc php85-bcmath php85-dom php85-xml php85-xmlwriter php85-simplexml \
         gcompat libstdc++ curl
 # The download is checked against the checksum of each architecture's file.
 RUN case "${TARGETARCH}" in \

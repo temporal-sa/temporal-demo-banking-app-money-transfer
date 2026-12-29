@@ -39,7 +39,7 @@ x-worker: &worker
 services:
   # -- Temporal dev server (local profile only) --
   temporal:
-    image: temporalio/temporal:1.9.1
+    image: temporalio/temporal:1.11.0
     command: ["--disable-config-file", "server", "start-dev", "--ip", "0.0.0.0", "--log-level", "warn", "--search-attribute", "Step=Keyword"]
     ports:
       - "7233:7233"

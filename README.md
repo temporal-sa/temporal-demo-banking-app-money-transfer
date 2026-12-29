@@ -278,7 +278,7 @@ make ide WORKER=java     # Temporal, the app and the fake bank; no Worker contai
 | Python | module `banking_workflows.worker` (uv project at the repository root) | `uv run --package banking-demo-workflows worker` |
 | TypeScript | `workflows/typescript/src/worker.ts`, after `npm install` and `npm run build` | `cd workflows/typescript && npm install && npm run build && npm start` |
 | .NET | `workflows/dotnet/BankingWorker.csproj` | `cd workflows/dotnet && dotnet run` |
-| Ruby | `workflows/ruby/worker.rb`, after `bundle install`. Needs Ruby 3.4 or later | `cd workflows/ruby && bundle install && bundle exec ruby worker.rb` |
+| Ruby | `workflows/ruby/worker.rb`, after `bundle install`. Needs Ruby 4.0 | `cd workflows/ruby && bundle install && bundle exec ruby worker.rb` |
 | PHP | RoadRunner runs `worker.php`: run `php serve.php` in `workflows/php`, after `composer install`. It starts `rr serve -c .rr.yaml` with the connection settings for a local server or Temporal Cloud. `rr` must be on your `PATH`, because `serve.php` starts it and Bug in Workflow starts one more `rr` per queue | `cd workflows/php && composer install && php serve.php` |
 | Rust | `workflows/rust/src/main.rs` (Cargo project) | `cd workflows/rust && cargo run --release` |
 
@@ -301,7 +301,7 @@ BANKING_ENCRYPT=1 BANKING_BACKEND_URL=http://127.0.0.1:8001 uv run --package ban
 uv run --package banking-demo-workflows python -m banking_workflows.codec_server         # Codec server on :8081
 ```
 
-`go run .` builds the server without the app inside, so it answers the API and Vite serves the app. `./scripts/start.sh --worker <language>` picks the Worker. Without Docker that needs the language's own toolchain: Go 1.27, Node 22, JDK 25 with Gradle 9, .NET 10, Ruby 3.4 with Bundler, PHP 8.4 with Composer and RoadRunner 3.5 (with the `pcntl` and `sockets` extensions), or Rust 1.92 with `protoc`.
+`go run .` builds the server without the app inside, so it answers the API and Vite serves the app. `./scripts/start.sh --worker <language>` picks the Worker. Without Docker that needs the language's own toolchain: Go 1.27, Python 3.15 (uv installs it), Node 26, JDK 27 with Gradle 9.8 or later, .NET 11, Ruby 4.0 with Bundler, PHP 8.5 with Composer and RoadRunner 3.5 (with the `pcntl` and `sockets` extensions), or Rust 1.101 with `protoc`.
 
 ## Settings
 

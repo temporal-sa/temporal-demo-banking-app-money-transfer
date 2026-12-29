@@ -7,7 +7,7 @@ to the Temporal server and decrypted when received by the worker or client.
 from __future__ import annotations
 
 import os
-from typing import Iterable, List
+from collections.abc import Iterable
 
 from cryptography.hazmat.primitives.ciphers.aead import AESGCM
 from temporalio.api.common.v1 import Payload
@@ -26,7 +26,7 @@ class EncryptionCodec(PayloadCodec):
         self.key_id = key_id
         self.encryptor = AESGCM(key)
 
-    async def encode(self, payloads: Iterable[Payload]) -> List[Payload]:
+    async def encode(self, payloads: Iterable[Payload]) -> list[Payload]:
         return [
             Payload(
                 metadata={
@@ -38,8 +38,8 @@ class EncryptionCodec(PayloadCodec):
             for p in payloads
         ]
 
-    async def decode(self, payloads: Iterable[Payload]) -> List[Payload]:
-        ret: List[Payload] = []
+    async def decode(self, payloads: Iterable[Payload]) -> list[Payload]:
+        ret: list[Payload] = []
         for p in payloads:
             if p.metadata.get("encoding", b"").decode() != "binary/encrypted":
                 ret.append(p)

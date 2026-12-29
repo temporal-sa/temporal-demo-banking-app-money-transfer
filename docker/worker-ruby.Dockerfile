@@ -1,4 +1,4 @@
-FROM ruby:3.4.13-slim AS gems
+FROM ruby:4.0.10-slim AS gems
 
 # json, pulled in by temporalio, compiles a native extension.
 RUN apt-get update \
@@ -21,7 +21,7 @@ RUN bundle exec ruby -e "require 'temporalio/testing'; \
 COPY workflows/ruby/ .
 RUN bundle exec rake test
 
-FROM ruby:3.4.13-slim
+FROM ruby:4.0.10-slim
 
 WORKDIR /app
 ENV BUNDLE_FROZEN=1 \

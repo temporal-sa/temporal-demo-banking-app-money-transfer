@@ -1,4 +1,4 @@
-FROM rust:1.100.1-slim-bookworm AS base
+FROM rust:1.101.0-slim-trixie AS base
 
 # temporalio-protos compiles the API protos at build time.
 RUN apt-get update \
@@ -23,7 +23,7 @@ RUN touch src/main.rs src/lib.rs && cargo build --release --locked
 # dev servers, with the same Temporal CLI the demo runs.
 FROM base AS test-deps
 RUN rustup component add clippy rustfmt
-COPY --from=temporalio/temporal:1.9.1 /usr/local/bin/temporal /usr/local/bin/temporal
+COPY --from=temporalio/temporal:1.11.0 /usr/local/bin/temporal /usr/local/bin/temporal
 ENV TEMPORAL_CLI_PATH=/usr/local/bin/temporal
 COPY workflows/rust/Cargo.toml workflows/rust/Cargo.lock ./
 RUN mkdir src && echo "fn main() {}" > src/main.rs && touch src/lib.rs \
@@ -37,7 +37,7 @@ RUN touch src/main.rs src/lib.rs \
     && cargo clippy --all-targets --locked -- -D warnings \
     && cargo test --locked
 
-FROM debian:12.15-slim
+FROM debian:13.8-slim
 # ca-certificates verifies Temporal Cloud's TLS certificate.
 RUN apt-get update \
     && apt-get install -y --no-install-recommends ca-certificates \

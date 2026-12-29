@@ -1,4 +1,4 @@
-FROM public.ecr.aws/lambda/python:3.13
+FROM public.ecr.aws/lambda/python:3.15
 
 WORKDIR ${LAMBDA_TASK_ROOT}
 

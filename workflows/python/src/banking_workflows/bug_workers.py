@@ -79,7 +79,7 @@ class BugWorkerManager:
             while not stop.is_set():
                 try:
                     await self.sync()
-                except Exception as err:
+                except Exception as err:  # noqa: BLE001
                     # The API may be restarting; the next check tries again.
                     if not stop.is_set():
                         self.logger.warning("Bug in Workflow Workers: couldn't check the API: %r", err)

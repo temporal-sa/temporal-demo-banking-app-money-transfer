@@ -1,7 +1,7 @@
 [project]
 name = "banking-demo-workflows"
 version = "0.1.0"
-requires-python = ">=3.12"
+requires-python = ">=3.15"
 dependencies = [
     "temporalio>=1.38.0",
     "aiohttp>=3.9",
@@ -23,6 +23,9 @@ build-backend = "hatchling.build"
 
 [tool.hatch.build.targets.wheel]
 packages = ["src/banking_workflows"]
+
+[tool.ruff]
+line-length = 100
 
 [tool.pytest.ini_options]
 asyncio_mode = "auto"

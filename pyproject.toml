@@ -1,7 +1,7 @@
 [project]
 name = "banking-demo-workspace"
 version = "0.0.0"
-requires-python = ">=3.12"
+requires-python = ">=3.15"
 
 [tool.uv.workspace]
 members = ["workflows/python"]

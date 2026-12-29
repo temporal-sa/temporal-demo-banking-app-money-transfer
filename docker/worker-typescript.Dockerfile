@@ -1,4 +1,4 @@
-FROM node:22-slim AS build
+FROM node:26-slim AS build
 
 WORKDIR /app
 COPY workflows/typescript/package.json workflows/typescript/package-lock.json ./
@@ -17,7 +17,7 @@ RUN npm test
 FROM build AS runtime-deps
 RUN npm prune --omit=dev
 
-FROM node:22-slim
+FROM node:26-slim
 # ca-certificates verifies Temporal Cloud's TLS certificate.
 RUN apt-get update \
     && apt-get install -y --no-install-recommends ca-certificates \

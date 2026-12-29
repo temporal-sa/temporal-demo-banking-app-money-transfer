@@ -1,4 +1,4 @@
-FROM gradle:9.9.4-jdk25 AS build
+FROM gradle:9.9.4-jdk27 AS build
 WORKDIR /app
 COPY workflows/java/ .
 RUN gradle installDist --no-daemon
@@ -7,7 +7,7 @@ RUN gradle installDist --no-daemon
 FROM build AS test
 RUN gradle test --no-daemon
 
-FROM eclipse-temurin:25.0.5.1_2-jre
+FROM eclipse-temurin:27.0.1.1_4-jre
 COPY --from=build /app/build/install/worker /app
 # Run as a non-root user. A numeric UID lets Kubernetes' runAsNonRoot check it
 # without a lookup.

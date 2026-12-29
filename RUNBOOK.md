@@ -182,7 +182,7 @@ The entries show the Python Worker. `AccountTransferWorkflow`, in `account_trans
 
 **When to use it:** after the API Downtime or the crash section, or when someone asks what it took to survive the outage.
 
-**Where it is:** [`workflows/python/src/banking_workflows/models.py` lines 23–35](workflows/python/src/banking_workflows/models.py#L23-L35) (`code -g workflows/python/src/banking_workflows/models.py:23`), the timeout and the `execute_activity` helpers that both Workflows use to run every Activity, and [`account_transfer_workflow.py` lines 76–80](workflows/python/src/banking_workflows/account_transfer_workflow.py#L76-L80), and the bank call's error handling in [`activities.py` lines 141–153](workflows/python/src/banking_workflows/activities.py#L141-L153) and [`bank.py` lines 31–34](workflows/python/src/banking_workflows/bank.py#L31-L34)
+**Where it is:** [`workflows/python/src/banking_workflows/models.py` lines 21–33](workflows/python/src/banking_workflows/models.py#L21-L33) (`code -g workflows/python/src/banking_workflows/models.py:21`), the timeout and the `execute_activity` helpers that both Workflows use to run every Activity, and [`account_transfer_workflow.py` lines 76–80](workflows/python/src/banking_workflows/account_transfer_workflow.py#L76-L80), and the bank call's error handling in [`activities.py` lines 142–154](workflows/python/src/banking_workflows/activities.py#L142-L154) and [`bank.py` lines 31–34](workflows/python/src/banking_workflows/bank.py#L31-L34)
 
 ```python
 # This demo uses Temporal's default Retry Policy. To adjust retries, set a RetryPolicy.
@@ -190,12 +190,12 @@ The entries show the Python Worker. `AccountTransferWorkflow`, in `account_trans
 START_TO_CLOSE = timedelta(seconds=5)
 
 
-def execute_activity(fn: MethodAsyncSingleParam[Any, A, T], arg: A) -> Awaitable[T]:
+def execute_activity[A, T](fn: MethodAsyncSingleParam[Any, A, T], arg: A) -> Awaitable[T]:
     """Runs an Activity from a Workflow with the options every Activity uses."""
     return workflow.execute_activity_method(fn, arg, start_to_close_timeout=START_TO_CLOSE)
 
 
-def execute_activity_no_arg(fn: MethodAsyncNoParam[Any, T]) -> Awaitable[T]:
+def execute_activity_no_arg[T](fn: MethodAsyncNoParam[Any, T]) -> Awaitable[T]:
     """Runs an Activity that takes no argument, with the same options."""
     return workflow.execute_activity_method(fn, start_to_close_timeout=START_TO_CLOSE)
 ```
@@ -225,7 +225,7 @@ withdrawal = await execute_activity(
 
 **When to use it:** during the Invalid Account section, or when someone asks how Temporal knows not to retry forever.
 
-**Where it is:** [`workflows/python/src/banking_workflows/activities.py` lines 141–153](workflows/python/src/banking_workflows/activities.py#L141-L153) (`code -g workflows/python/src/banking_workflows/activities.py:141`)
+**Where it is:** [`workflows/python/src/banking_workflows/activities.py` lines 142–154](workflows/python/src/banking_workflows/activities.py#L142-L154) (`code -g workflows/python/src/banking_workflows/activities.py:142`)
 
 ```python
 if not err.retryable:
@@ -290,7 +290,7 @@ if input.amount > APPROVAL_LIMIT:
         await workflow.wait_condition(
             lambda: self.decided, timeout=timedelta(seconds=APPROVAL_SECONDS)
         )
-    except asyncio.TimeoutError:
+    except TimeoutError:
         await execute_activity_no_arg(TransferActivities.remove_approval)
         raise ApplicationError(
             f"Approval not received within {APPROVAL_SECONDS} seconds",
@@ -325,7 +325,7 @@ return c.c.SignalWorkflow(ctx, workflowID, "", signalName, nil)
 
 - Only a transfer over 1,000 waits. `wait_condition` blocks until a decision arrives or 30 seconds pass. Temporal keeps the wait and the timer durable, so a Worker restart during the wait doesn't lose either.
 - The `approveTransfer` and `denyTransfer` Signals record the decision. The server sends them by Workflow ID, with the Go SDK's client; they don't need anything from the Worker, so they work while the Worker is down (see the crash section).
-- A denial fails the transfer at once with `ApprovalDenied`. On timeout, `wait_condition` raises `asyncio.TimeoutError`, and the Workflow removes the pending card and fails with `ApprovalTimeout`. Both happen before the withdrawal, so no money has moved.
+- A denial fails the transfer at once with `ApprovalDenied`. On timeout, `wait_condition` raises `TimeoutError`, and the Workflow removes the pending card and fails with `ApprovalTimeout`. Both happen before the withdrawal, so no money has moved.
 - In production the deadline would be hours or days, not 30 seconds. The wait costs the same either way.
 
 **Docs:** [Approval pattern](https://docs.temporal.io/design-patterns/approval), [Python: Signals](https://docs.temporal.io/develop/python/message-passing)
