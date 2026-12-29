@@ -89,6 +89,7 @@ const pythonCode: CodeLine[] = [
   { text: "  def deny_transfer(self) -> None:", indent: 1, step: "approval_wait", fold: "approval" },
   { text: "    self.decided, self.approved = True, False", indent: 2, step: "approval_wait", fold: "approval" },
   { text: "", indent: 0, isBlank: true, fold: "approval" },
+  { text: "", indent: 0, isBlank: true, fold: "approval" },
   { text: "def execute_activity(activity, *args):", indent: 0, fold: "approval" },
   { text: "  return workflow.execute_activity_method(activity, args=args, start_to_close_timeout=START_TO_CLOSE)", indent: 1, fold: "approval" },
   { text: "", indent: 0, isBlank: true, fold: "approval" },
