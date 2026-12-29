@@ -23,8 +23,7 @@ public class AccountTransferWorkflowRecoverableFailureFixedImpl implements Accou
         BankConfirmation withdrawal = activities.withdraw(BankRequest.from(input, idempotencyKey));
 
         BankConfirmation deposit = activities.deposit(BankRequest.to(input, idempotencyKey));
-        TransferResult result = new TransferResult(
-                withdrawal.confirmationId(), deposit.confirmationId());
+        TransferResult result = TransferResult.of(withdrawal, deposit);
         activities.sendNotification(result);
         return result;
     }

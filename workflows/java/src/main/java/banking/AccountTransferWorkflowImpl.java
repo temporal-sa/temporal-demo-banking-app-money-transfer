@@ -1,5 +1,7 @@
 package banking;
 
+import static banking.Transfers.reason;
+
 import banking.Transfers.BankConfirmation;
 import banking.Transfers.BankRequest;
 import banking.Transfers.TransferInput;
@@ -59,15 +61,11 @@ public class AccountTransferWorkflowImpl implements AccountTransferWorkflow {
             deposit = activities.deposit(BankRequest.to(input, idempotencyKey));
         } catch (ActivityFailure e) {
             activities.undoWithdraw(withdrawal);
-            String reason = e.getCause() instanceof ApplicationFailure cause
-                    ? cause.getOriginalMessage()
-                    : e.getMessage();
-            throw ApplicationFailure.newNonRetryableFailure(reason, "DepositFailed");
+            throw ApplicationFailure.newNonRetryableFailure(reason(e), "DepositFailed");
         }
 
         // Send notification
-        TransferResult result = new TransferResult(
-                withdrawal.confirmationId(), deposit.confirmationId());
+        TransferResult result = TransferResult.of(withdrawal, deposit);
         setStep("Send notification");
         activities.sendNotification(result);
 

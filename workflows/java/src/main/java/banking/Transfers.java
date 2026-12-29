@@ -1,5 +1,8 @@
 package banking;
 
+import io.temporal.failure.ActivityFailure;
+import io.temporal.failure.ApplicationFailure;
+
 /** The data a transfer passes around. Field names match the API's JSON. */
 public final class Transfers {
     private Transfers() {}
@@ -24,5 +27,17 @@ public final class Transfers {
     public record BankConfirmation(String confirmationId) {}
 
     /** What a finished transfer returns: the bank's confirmation for each side. */
-    public record TransferResult(String withdrawalId, String depositId) {}
+    public record TransferResult(String withdrawalId, String depositId) {
+        /** The result from the withdraw and deposit confirmations. */
+        public static TransferResult of(BankConfirmation withdrawal, BankConfirmation deposit) {
+            return new TransferResult(withdrawal.confirmationId(), deposit.confirmationId());
+        }
+    }
+
+    /** The bank's own error message from a failed Activity, such as "Account is invalid". */
+    public static String reason(ActivityFailure failure) {
+        return failure.getCause() instanceof ApplicationFailure cause
+                ? cause.getOriginalMessage()
+                : failure.getMessage();
+    }
 }
