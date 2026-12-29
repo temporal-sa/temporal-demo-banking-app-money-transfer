@@ -22,8 +22,7 @@ public class AccountTransferWorkflowRecoverableFailure
         var key = Workflow.NewGuid().ToString(); // the bank's idempotency key
 
         await ExecuteActivity(a => a.ValidateAsync(input));
-        var withdrawal = await ExecuteActivity(
-            a => a.WithdrawAsync(BankRequest.From(input, key)));
+        var withdrawal = await ExecuteActivity(a => a.WithdrawAsync(BankRequest.From(input, key)));
 
         // An exception that isn't a Temporal failure fails the Workflow Task, not
         // the Workflow, so the transfer stays Running and Temporal retries the
@@ -55,8 +54,7 @@ public class AccountTransferWorkflowRecoverableFailureFixed
         var key = Workflow.NewGuid().ToString(); // the bank's idempotency key
 
         await ExecuteActivity(a => a.ValidateAsync(input));
-        var withdrawal = await ExecuteActivity(
-            a => a.WithdrawAsync(BankRequest.From(input, key)));
+        var withdrawal = await ExecuteActivity(a => a.WithdrawAsync(BankRequest.From(input, key)));
 
         var deposit = await ExecuteActivity(a => a.DepositAsync(BankRequest.To(input, key)));
         var result = new TransferResult(withdrawal.ConfirmationId, deposit.ConfirmationId);

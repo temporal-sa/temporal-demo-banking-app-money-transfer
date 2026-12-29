@@ -9,12 +9,11 @@ use crate::{
     types::{BankRequest, TransferInput, TransferResult, execute_activity, new_idempotency_key},
 };
 
-/// The Workflow Type of the Bug in Workflow scenario. Both versions below
-/// register under it.
+// The Workflow Type of the Bug in Workflow scenario. Both versions below run under it.
 pub const BUG_WORKFLOW_TYPE: &str = "AccountTransferWorkflowRecoverableFailure";
 
-/// The bug. To fix it by hand instead, set this to false and restart the
-/// Worker: the stuck transfer carries on from where it stopped.
+// The bug. To fix it by hand instead, set this to false and restart the Worker:
+// the stuck transfer carries on from where it stopped.
 const SIMULATE_BUG: bool = true;
 
 /// Version 1 of the Bug in Workflow code, with the bug. Version 2,
@@ -27,10 +26,7 @@ pub struct AccountTransferWorkflowRecoverableFailure;
 #[workflow_methods]
 impl AccountTransferWorkflowRecoverableFailure {
     #[run(name = BUG_WORKFLOW_TYPE)]
-    pub async fn run(
-        ctx: &mut WorkflowContext<Self>,
-        input: TransferInput,
-    ) -> WorkflowResult<TransferResult> {
+    pub async fn run(ctx: &mut WorkflowContext<Self>, input: TransferInput) -> WorkflowResult<TransferResult> {
         let idempotency_key = new_idempotency_key(ctx);
 
         execute_activity(ctx, Activities::validate, input.clone()).await?;
@@ -45,10 +41,7 @@ impl AccountTransferWorkflowRecoverableFailure {
 
         let request = BankRequest::deposit(&input, &idempotency_key);
         let deposit = execute_activity(ctx, Activities::deposit, request).await?;
-        let result = TransferResult {
-            withdrawal_id: withdrawal.confirmation_id,
-            deposit_id: deposit.confirmation_id,
-        };
+        let result = TransferResult { withdrawal_id: withdrawal.confirmation_id, deposit_id: deposit.confirmation_id };
         execute_activity(ctx, Activities::send_notification, result.clone()).await?;
         Ok(result)
     }
@@ -65,10 +58,7 @@ pub struct AccountTransferWorkflowRecoverableFailureFixed;
 #[workflow_methods]
 impl AccountTransferWorkflowRecoverableFailureFixed {
     #[run(name = BUG_WORKFLOW_TYPE)]
-    pub async fn run(
-        ctx: &mut WorkflowContext<Self>,
-        input: TransferInput,
-    ) -> WorkflowResult<TransferResult> {
+    pub async fn run(ctx: &mut WorkflowContext<Self>, input: TransferInput) -> WorkflowResult<TransferResult> {
         let idempotency_key = new_idempotency_key(ctx);
 
         execute_activity(ctx, Activities::validate, input.clone()).await?;
@@ -77,10 +67,7 @@ impl AccountTransferWorkflowRecoverableFailureFixed {
 
         let request = BankRequest::deposit(&input, &idempotency_key);
         let deposit = execute_activity(ctx, Activities::deposit, request).await?;
-        let result = TransferResult {
-            withdrawal_id: withdrawal.confirmation_id,
-            deposit_id: deposit.confirmation_id,
-        };
+        let result = TransferResult { withdrawal_id: withdrawal.confirmation_id, deposit_id: deposit.confirmation_id };
         execute_activity(ctx, Activities::send_notification, result.clone()).await?;
         Ok(result)
     }

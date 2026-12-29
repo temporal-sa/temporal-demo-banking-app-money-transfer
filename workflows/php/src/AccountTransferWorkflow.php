@@ -21,6 +21,8 @@ use Temporal\Workflow\WorkflowMethod;
 #[WorkflowInterface]
 final class AccountTransferWorkflow
 {
+    // This demo uses Temporal's default Retry Policy: https://docs.temporal.io/encyclopedia/retry-policies
+    // Settings: approval limit and Activity options
     private const APPROVAL_LIMIT = 1_000;
     private const APPROVAL_SECONDS = 30;
 
@@ -33,21 +35,6 @@ final class AccountTransferWorkflow
             TransferActivitiesInterface::class,
             TransferSettings::activityOptions(),
         );
-    }
-
-    // A bank employee's decision arrives as a Signal
-    private ?bool $approved = null; // null until a bank employee decides
-
-    #[SignalMethod(name: 'approveTransfer')]
-    public function approveTransfer(): void
-    {
-        $this->approved = true;
-    }
-
-    #[SignalMethod(name: 'denyTransfer')]
-    public function denyTransfer(): void
-    {
-        $this->approved = false;
     }
 
     #[WorkflowMethod(name: 'AccountTransferWorkflow')]
@@ -64,32 +51,21 @@ final class AccountTransferWorkflow
         if ($input['amount'] > self::APPROVAL_LIMIT) {
             self::setStep('Approval');
             yield $this->activities->registerApproval($input);
-            $decided = yield Workflow::awaitWithTimeout(
-                self::APPROVAL_SECONDS,
-                fn() => $this->approved !== null,
-            );
+            $decided = yield Workflow::awaitWithTimeout(self::APPROVAL_SECONDS, fn() => $this->approved !== null);
             if (!$decided) {
                 yield $this->activities->removeApproval();
-                throw Failures::plain(new ApplicationFailure(
-                    \sprintf('Approval not received within %d seconds', self::APPROVAL_SECONDS),
-                    'ApprovalTimeout',
-                    true,
-                ));
+                $message = \sprintf('Approval not received within %d seconds', self::APPROVAL_SECONDS);
+                throw Failures::plain(new ApplicationFailure($message, 'ApprovalTimeout', true));
             }
             if (!$this->approved) {
-                throw Failures::plain(new ApplicationFailure(
-                    'Transfer denied by a bank employee',
-                    'ApprovalDenied',
-                    true,
-                ));
+                $message = 'Transfer denied by a bank employee';
+                throw Failures::plain(new ApplicationFailure($message, 'ApprovalDenied', true));
             }
         }
 
         // Withdraw
         self::setStep('Withdraw');
-        $withdrawal = yield $this->activities->withdraw(
-            BankRequest::from($input, $idempotencyKey),
-        );
+        $withdrawal = yield $this->activities->withdraw(BankRequest::from($input, $idempotencyKey));
 
         // Deposit, and undo the withdrawal if it fails for good
         self::setStep('Deposit');
@@ -100,21 +76,29 @@ final class AccountTransferWorkflow
                 throw $e;
             }
             yield $this->activities->undoWithdraw($withdrawal);
-            throw Failures::plain(new ApplicationFailure(
-                self::reason($e),
-                'DepositFailed',
-                true,
-            ));
+            throw Failures::plain(new ApplicationFailure(self::reason($e), 'DepositFailed', true));
         }
 
         // Send notification
-        $result = [
-            'withdrawalId' => $withdrawal['confirmationId'],
-            'depositId' => $deposit['confirmationId'],
-        ];
+        $result = ['withdrawalId' => $withdrawal['confirmationId'], 'depositId' => $deposit['confirmationId']];
         self::setStep('Send notification');
         yield $this->activities->sendNotification($result);
         return $result;
+    }
+
+    // A bank employee's decision arrives as a Signal. Helpers are below.
+    private ?bool $approved = null; // null until a bank employee decides
+
+    #[SignalMethod(name: 'approveTransfer')]
+    public function approveTransfer(): void
+    {
+        $this->approved = true;
+    }
+
+    #[SignalMethod(name: 'denyTransfer')]
+    public function denyTransfer(): void
+    {
+        $this->approved = false;
     }
 
     /**

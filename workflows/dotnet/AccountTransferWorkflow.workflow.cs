@@ -12,21 +12,13 @@ namespace Banking;
 [Workflow]
 public class AccountTransferWorkflow
 {
+    // This demo uses Temporal's default Retry Policy: https://docs.temporal.io/encyclopedia/retry-policies
+    // Settings: approval limit
     private const double ApprovalLimit = 1_000;
     private const int ApprovalSeconds = 30;
     private static readonly TimeSpan ApprovalWait = TimeSpan.FromSeconds(ApprovalSeconds);
 
     private static readonly SearchAttributeKey<string> Step = SearchAttributeKey.CreateKeyword("Step");
-
-    // A bank employee's decision arrives as a Signal
-    private bool decided;
-    private bool approved;
-
-    [WorkflowSignal("approveTransfer")]
-    public async Task ApproveTransferAsync() => (decided, approved) = (true, true);
-
-    [WorkflowSignal("denyTransfer")]
-    public async Task DenyTransferAsync() => (decided, approved) = (true, false);
 
     [WorkflowRun]
     public async Task<TransferResult> RunAsync(TransferInput input)
@@ -46,21 +38,18 @@ public class AccountTransferWorkflow
             {
                 await ExecuteActivity(a => a.RemoveApprovalAsync());
                 throw new ApplicationFailureException(
-                    $"Approval not received within {ApprovalSeconds} seconds",
-                    "ApprovalTimeout", nonRetryable: true);
+                    $"Approval not received within {ApprovalSeconds} seconds", "ApprovalTimeout", nonRetryable: true);
             }
             if (!approved)
             {
                 throw new ApplicationFailureException(
-                    "Transfer denied by a bank employee",
-                    "ApprovalDenied", nonRetryable: true);
+                    "Transfer denied by a bank employee", "ApprovalDenied", nonRetryable: true);
             }
         }
 
         // Withdraw
         SetStep("Withdraw");
-        var withdrawal = await ExecuteActivity(
-            a => a.WithdrawAsync(BankRequest.From(input, key)));
+        var withdrawal = await ExecuteActivity(a => a.WithdrawAsync(BankRequest.From(input, key)));
 
         // Deposit, and undo the withdrawal if it fails for good
         SetStep("Deposit");
@@ -72,8 +61,7 @@ public class AccountTransferWorkflow
         catch (ActivityFailureException e) when (!TemporalException.IsCanceledException(e))
         {
             await ExecuteActivity(a => a.UndoWithdrawAsync(withdrawal));
-            throw new ApplicationFailureException(
-                Reason(e), "DepositFailed", nonRetryable: true);
+            throw new ApplicationFailureException(Reason(e), "DepositFailed", nonRetryable: true);
         }
 
         // Send notification
@@ -82,6 +70,16 @@ public class AccountTransferWorkflow
         await ExecuteActivity(a => a.SendNotificationAsync(result));
         return result;
     }
+
+    // A bank employee's decision arrives as a Signal. Helpers are below.
+    private bool decided;
+    private bool approved;
+
+    [WorkflowSignal("approveTransfer")]
+    public async Task ApproveTransferAsync() => (decided, approved) = (true, true);
+
+    [WorkflowSignal("denyTransfer")]
+    public async Task DenyTransferAsync() => (decided, approved) = (true, false);
 
     /// <summary>
     /// Records the step in the Step Search Attribute, so it can be filtered on

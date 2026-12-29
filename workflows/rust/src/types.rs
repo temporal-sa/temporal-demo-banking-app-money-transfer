@@ -21,8 +21,6 @@ pub fn execute_activity<W, A: ActivityDefinition>(
     definition: A,
     input: impl Into<A::Input>,
 ) -> impl Future<Output = Result<A::Output, ActivityExecutionError>> {
-    // This demo uses Temporal's default Retry Policy. To adjust retries, set a RetryPolicy.
-    // See https://docs.temporal.io/encyclopedia/retry-policies
     let options = ActivityOptions::start_to_close_timeout(Duration::from_secs(5));
     ctx.execute_activity(definition, input, options)
 }

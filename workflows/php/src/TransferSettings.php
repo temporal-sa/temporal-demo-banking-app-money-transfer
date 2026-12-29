@@ -25,8 +25,6 @@ final class TransferSettings
     /** Every Activity's options. */
     public static function activityOptions(): ActivityOptions
     {
-        // This demo uses Temporal's default Retry Policy. To adjust retries, set a RetryPolicy.
-        // See https://docs.temporal.io/encyclopedia/retry-policies
         return ActivityOptions::new()->withStartToCloseTimeout(5);
     }
 }

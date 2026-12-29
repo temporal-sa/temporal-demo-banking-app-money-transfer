@@ -45,7 +45,7 @@ func main() {
 
 	taskQueue := os.Getenv("TEMPORAL_TASK_QUEUE")
 	if taskQueue == "" {
-		taskQueue = transfer.TaskQueue
+		taskQueue = "MoneyTransfer"
 	}
 
 	backendURL := os.Getenv("BANKING_BACKEND_URL")

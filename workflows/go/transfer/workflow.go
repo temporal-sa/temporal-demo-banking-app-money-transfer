@@ -12,25 +12,20 @@ import (
 	"go.temporal.io/sdk/workflow"
 )
 
+// This demo uses Temporal's default Retry Policy: https://docs.temporal.io/encyclopedia/retry-policies
+// Settings: approval limit and Activity timeout
 const (
-	// TaskQueue is used when TEMPORAL_TASK_QUEUE is not set.
-	TaskQueue = "MoneyTransfer"
-
 	approvalLimit   = 1_000
 	approvalSeconds = 30
 )
 
-// This demo uses Temporal's default Retry Policy. To adjust retries, set a RetryPolicy.
-// See https://docs.temporal.io/encyclopedia/retry-policies
-var activityOptions = workflow.ActivityOptions{StartToCloseTimeout: 5 * time.Second}
-
 var stepAttribute = temporal.NewSearchAttributeKeyKeyword("Step")
+
+var activityOptions = workflow.ActivityOptions{StartToCloseTimeout: 5 * time.Second}
 
 // AccountTransferWorkflow moves money from one account to another. Every
 // scenario but Bug in Workflow runs it: the bank decides whether a step fails.
-func AccountTransferWorkflow(
-	ctx workflow.Context, input TransferInput,
-) (TransferResult, error) {
+func AccountTransferWorkflow(ctx workflow.Context, input TransferInput) (TransferResult, error) {
 	ctx = workflow.WithActivityOptions(ctx, activityOptions)
 	var a *Activities
 
@@ -65,12 +60,10 @@ func AccountTransferWorkflow(
 		if err := setStep(ctx, "Approval"); err != nil {
 			return TransferResult{}, err
 		}
-		registered := workflow.ExecuteActivity(ctx, a.RegisterApproval, input)
-		if err := registered.Get(ctx, nil); err != nil {
+		if err := workflow.ExecuteActivity(ctx, a.RegisterApproval, input).Get(ctx, nil); err != nil {
 			return TransferResult{}, err
 		}
-		ok, err := workflow.AwaitWithTimeout(ctx, approvalSeconds*time.Second,
-			func() bool { return decided })
+		ok, err := workflow.AwaitWithTimeout(ctx, approvalSeconds*time.Second, func() bool { return decided })
 		if err != nil {
 			return TransferResult{}, err
 		}
@@ -78,9 +71,8 @@ func AccountTransferWorkflow(
 			if err := workflow.ExecuteActivity(ctx, a.RemoveApproval).Get(ctx, nil); err != nil {
 				return TransferResult{}, err
 			}
-			return TransferResult{}, temporal.NewNonRetryableApplicationError(
-				fmt.Sprintf("Approval not received within %d seconds", approvalSeconds),
-				"ApprovalTimeout", nil)
+			message := fmt.Sprintf("Approval not received within %d seconds", approvalSeconds)
+			return TransferResult{}, temporal.NewNonRetryableApplicationError(message, "ApprovalTimeout", nil)
 		}
 		if !approved {
 			return TransferResult{}, temporal.NewNonRetryableApplicationError(
@@ -107,28 +99,24 @@ func AccountTransferWorkflow(
 	if err := workflow.ExecuteActivity(ctx, a.Deposit,
 		depositRequest(input, idempotencyKey),
 	).Get(ctx, &deposit); err != nil {
-		undo := workflow.ExecuteActivity(ctx, a.UndoWithdraw, withdrawal)
-		if err := undo.Get(ctx, nil); err != nil {
+		if err := workflow.ExecuteActivity(ctx, a.UndoWithdraw, withdrawal).Get(ctx, nil); err != nil {
 			return TransferResult{}, err
 		}
-		return TransferResult{}, temporal.NewNonRetryableApplicationError(
-			reason(err), "DepositFailed", nil)
+		return TransferResult{}, temporal.NewNonRetryableApplicationError(reason(err), "DepositFailed", nil)
 	}
 
 	// Send notification
-	result := TransferResult{
-		WithdrawalID: withdrawal.ConfirmationID,
-		DepositID:    deposit.ConfirmationID,
-	}
+	result := TransferResult{WithdrawalID: withdrawal.ConfirmationID, DepositID: deposit.ConfirmationID}
 	if err := setStep(ctx, "Send notification"); err != nil {
 		return TransferResult{}, err
 	}
-	notification := workflow.ExecuteActivity(ctx, a.SendNotification, result)
-	if err := notification.Get(ctx, nil); err != nil {
+	if err := workflow.ExecuteActivity(ctx, a.SendNotification, result).Get(ctx, nil); err != nil {
 		return TransferResult{}, err
 	}
 	return result, nil
 }
+
+// Helpers
 
 // withdrawRequest is the bank request that takes the money from the sender.
 func withdrawRequest(input TransferInput, idempotencyKey string) BankRequest {

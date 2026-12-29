@@ -14,24 +14,22 @@ import {
 import type { createActivities } from './activities';
 import { BankRequest, type TransferInput, type TransferResult } from './types';
 
-/** The Task Queue used when TEMPORAL_TASK_QUEUE is not set. */
-export const TASK_QUEUE = 'MoneyTransfer';
-
+// This demo uses Temporal's default Retry Policy: https://docs.temporal.io/encyclopedia/retry-policies
+// Settings: approval limit and Activity timeout
 const APPROVAL_LIMIT = 1_000;
 const APPROVAL_SECONDS = 30;
 
-export type Activities = ReturnType<typeof createActivities>;
-
-// This demo uses Temporal's default Retry Policy. To adjust retries, set a RetryPolicy.
-// See https://docs.temporal.io/encyclopedia/retry-policies
-export const activityOptions: ActivityOptions = { startToCloseTimeout: '5 seconds' };
-
-const activities = proxyActivities<Activities>(activityOptions);
-
 const STEP = defineSearchAttributeKey('Step', SearchAttributeType.KEYWORD);
+
+export type Activities = ReturnType<typeof createActivities>;
+export const activityOptions: ActivityOptions = { startToCloseTimeout: '5 seconds' };
+const activities = proxyActivities<Activities>(activityOptions);
 
 export const approveTransfer = defineSignal('approveTransfer');
 export const denyTransfer = defineSignal('denyTransfer');
+
+/** The Task Queue used when TEMPORAL_TASK_QUEUE is not set. */
+export const TASK_QUEUE = 'MoneyTransfer';
 
 /**
  * Moves money from one account to another. Every scenario but Bug in Workflow
@@ -41,14 +39,8 @@ export async function AccountTransferWorkflow(input: TransferInput): Promise<Tra
   // A bank employee's decision arrives as a Signal
   let decided = false;
   let approved = false;
-  setHandler(approveTransfer, () => {
-    decided = true;
-    approved = true;
-  });
-  setHandler(denyTransfer, () => {
-    decided = true;
-    approved = false;
-  });
+  setHandler(approveTransfer, () => { decided = true; approved = true; });
+  setHandler(denyTransfer, () => { decided = true; approved = false; });
 
   const idempotencyKey = uuid4();
 
@@ -62,16 +54,11 @@ export async function AccountTransferWorkflow(input: TransferInput): Promise<Tra
     await activities.registerApproval(input);
     if (!(await condition(() => decided, `${APPROVAL_SECONDS} seconds`))) {
       await activities.removeApproval();
-      throw ApplicationFailure.nonRetryable(
-        `Approval not received within ${APPROVAL_SECONDS} seconds`,
-        'ApprovalTimeout',
-      );
+      const message = `Approval not received within ${APPROVAL_SECONDS} seconds`;
+      throw ApplicationFailure.nonRetryable(message, 'ApprovalTimeout');
     }
     if (!approved) {
-      throw ApplicationFailure.nonRetryable(
-        'Transfer denied by a bank employee',
-        'ApprovalDenied',
-      );
+      throw ApplicationFailure.nonRetryable('Transfer denied by a bank employee', 'ApprovalDenied');
     }
   }
 
@@ -91,14 +78,13 @@ export async function AccountTransferWorkflow(input: TransferInput): Promise<Tra
   }
 
   // Send notification
-  const result = {
-    withdrawalId: withdrawal.confirmationId,
-    depositId: deposit.confirmationId,
-  };
+  const result = { withdrawalId: withdrawal.confirmationId, depositId: deposit.confirmationId };
   setStep('Send notification');
   await activities.sendNotification(result);
   return result;
 }
+
+// Helpers
 
 /** Records the step in the Step Search Attribute, so it can be filtered on in the Temporal UI. */
 function setStep(step: string): void {

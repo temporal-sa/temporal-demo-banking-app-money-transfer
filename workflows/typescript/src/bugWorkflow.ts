@@ -2,7 +2,7 @@ import { proxyActivities, uuid4 } from '@temporalio/workflow';
 import { BankRequest, type TransferInput, type TransferResult } from './types';
 import { activityOptions, type Activities } from './workflows';
 
-/** The Workflow Type of the Bug in Workflow scenario. Both versions below run under it. */
+// The Workflow Type of the Bug in Workflow scenario. Both versions below run under it.
 export const BUG_WORKFLOW_TYPE = 'AccountTransferWorkflowRecoverableFailure';
 
 // simulateBug is the bug. To fix it by hand instead, set this to false and
@@ -17,9 +17,7 @@ const activities = proxyActivities<Activities>(activityOptions);
  * fix" runs. bugWorkflowV1.ts and bugWorkflowV2.ts register each one under
  * BUG_WORKFLOW_TYPE.
  */
-export async function AccountTransferWorkflowRecoverableFailure(
-  input: TransferInput,
-): Promise<TransferResult> {
+export async function AccountTransferWorkflowRecoverableFailure(input: TransferInput): Promise<TransferResult> {
   const idempotencyKey = uuid4();
 
   await activities.validate(input);
@@ -32,10 +30,7 @@ export async function AccountTransferWorkflowRecoverableFailure(
   }
 
   const deposit = await activities.deposit(BankRequest.to(input, idempotencyKey));
-  const result = {
-    withdrawalId: withdrawal.confirmationId,
-    depositId: deposit.confirmationId,
-  };
+  const result = { withdrawalId: withdrawal.confirmationId, depositId: deposit.confirmationId };
   await activities.sendNotification(result);
   return result;
 }
@@ -46,19 +41,14 @@ export async function AccountTransferWorkflowRecoverableFailure(
  * Task Queue. The new Worker replays the transfer's history (validate,
  * withdraw), which matches this code, and carries on with the deposit.
  */
-export async function AccountTransferWorkflowRecoverableFailureFixed(
-  input: TransferInput,
-): Promise<TransferResult> {
+export async function AccountTransferWorkflowRecoverableFailureFixed(input: TransferInput): Promise<TransferResult> {
   const idempotencyKey = uuid4();
 
   await activities.validate(input);
   const withdrawal = await activities.withdraw(BankRequest.from(input, idempotencyKey));
 
   const deposit = await activities.deposit(BankRequest.to(input, idempotencyKey));
-  const result = {
-    withdrawalId: withdrawal.confirmationId,
-    depositId: deposit.confirmationId,
-  };
+  const result = { withdrawalId: withdrawal.confirmationId, depositId: deposit.confirmationId };
   await activities.sendNotification(result);
   return result;
 }

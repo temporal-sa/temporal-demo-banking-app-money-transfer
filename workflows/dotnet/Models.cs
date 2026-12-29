@@ -48,8 +48,6 @@ public static class Transfer
     /// </summary>
     public const string BugWorkflowType = "AccountTransferWorkflowRecoverableFailure";
 
-    // This demo uses Temporal's default Retry Policy. To adjust retries, set a RetryPolicy.
-    // See https://docs.temporal.io/encyclopedia/retry-policies
     public static ActivityOptions ActivityOptions =>
         new() { StartToCloseTimeout = TimeSpan.FromSeconds(5) };
 
