@@ -19,18 +19,14 @@ func AccountTransferWorkflowRecoverableFailure(ctx workflow.Context, input Trans
 	ctx = workflow.WithActivityOptions(ctx, activityOptions)
 	var a *Activities
 
-	idempotencyKey, err := newIdempotencyKey(ctx)
-	if err != nil {
-		return TransferResult{}, err
-	}
+	idempotencyKey := newIdempotencyKey(ctx)
 
 	if err := workflow.ExecuteActivity(ctx, a.Validate, input).Get(ctx, nil); err != nil {
 		return TransferResult{}, err
 	}
+	request := withdrawRequest(input, idempotencyKey)
 	var withdrawal BankConfirmation
-	if err := workflow.ExecuteActivity(ctx, a.Withdraw,
-		withdrawRequest(input, idempotencyKey),
-	).Get(ctx, &withdrawal); err != nil {
+	if err := workflow.ExecuteActivity(ctx, a.Withdraw, request).Get(ctx, &withdrawal); err != nil {
 		return TransferResult{}, err
 	}
 
@@ -40,10 +36,9 @@ func AccountTransferWorkflowRecoverableFailure(ctx workflow.Context, input Trans
 		panic("Simulated bug - fix me!")
 	}
 
+	request = depositRequest(input, idempotencyKey)
 	var deposit BankConfirmation
-	if err := workflow.ExecuteActivity(ctx, a.Deposit,
-		depositRequest(input, idempotencyKey),
-	).Get(ctx, &deposit); err != nil {
+	if err := workflow.ExecuteActivity(ctx, a.Deposit, request).Get(ctx, &deposit); err != nil {
 		return TransferResult{}, err
 	}
 	result := TransferResult{WithdrawalID: withdrawal.ConfirmationID, DepositID: deposit.ConfirmationID}
@@ -62,25 +57,20 @@ func AccountTransferWorkflowRecoverableFailureFixed(ctx workflow.Context, input 
 	ctx = workflow.WithActivityOptions(ctx, activityOptions)
 	var a *Activities
 
-	idempotencyKey, err := newIdempotencyKey(ctx)
-	if err != nil {
-		return TransferResult{}, err
-	}
+	idempotencyKey := newIdempotencyKey(ctx)
 
 	if err := workflow.ExecuteActivity(ctx, a.Validate, input).Get(ctx, nil); err != nil {
 		return TransferResult{}, err
 	}
+	request := withdrawRequest(input, idempotencyKey)
 	var withdrawal BankConfirmation
-	if err := workflow.ExecuteActivity(ctx, a.Withdraw,
-		withdrawRequest(input, idempotencyKey),
-	).Get(ctx, &withdrawal); err != nil {
+	if err := workflow.ExecuteActivity(ctx, a.Withdraw, request).Get(ctx, &withdrawal); err != nil {
 		return TransferResult{}, err
 	}
 
+	request = depositRequest(input, idempotencyKey)
 	var deposit BankConfirmation
-	if err := workflow.ExecuteActivity(ctx, a.Deposit,
-		depositRequest(input, idempotencyKey),
-	).Get(ctx, &deposit); err != nil {
+	if err := workflow.ExecuteActivity(ctx, a.Deposit, request).Get(ctx, &deposit); err != nil {
 		return TransferResult{}, err
 	}
 	result := TransferResult{WithdrawalID: withdrawal.ConfirmationID, DepositID: deposit.ConfirmationID}

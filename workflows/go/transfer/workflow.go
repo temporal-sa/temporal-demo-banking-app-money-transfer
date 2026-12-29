@@ -42,24 +42,17 @@ func AccountTransferWorkflow(ctx workflow.Context, input TransferInput) (Transfe
 	onDecision("approveTransfer", true)
 	onDecision("denyTransfer", false)
 
-	idempotencyKey, err := newIdempotencyKey(ctx)
-	if err != nil {
-		return TransferResult{}, err
-	}
+	idempotencyKey := newIdempotencyKey(ctx)
 
 	// Validate
-	if err := setStep(ctx, "Validate"); err != nil {
-		return TransferResult{}, err
-	}
+	setStep(ctx, "Validate")
 	if err := workflow.ExecuteActivity(ctx, a.Validate, input).Get(ctx, nil); err != nil {
 		return TransferResult{}, err
 	}
 
 	// Large transfers wait for a bank employee's approval, before any money moves
 	if input.Amount > approvalLimit {
-		if err := setStep(ctx, "Approval"); err != nil {
-			return TransferResult{}, err
-		}
+		setStep(ctx, "Approval")
 		if err := workflow.ExecuteActivity(ctx, a.RegisterApproval, input).Get(ctx, nil); err != nil {
 			return TransferResult{}, err
 		}
@@ -75,30 +68,24 @@ func AccountTransferWorkflow(ctx workflow.Context, input TransferInput) (Transfe
 			return TransferResult{}, temporal.NewNonRetryableApplicationError(message, "ApprovalTimeout", nil)
 		}
 		if !approved {
-			return TransferResult{}, temporal.NewNonRetryableApplicationError(
-				"Transfer denied by a bank employee", "ApprovalDenied", nil)
+			message := "Transfer denied by a bank employee"
+			return TransferResult{}, temporal.NewNonRetryableApplicationError(message, "ApprovalDenied", nil)
 		}
 	}
 
 	// Withdraw
-	if err := setStep(ctx, "Withdraw"); err != nil {
-		return TransferResult{}, err
-	}
+	setStep(ctx, "Withdraw")
+	request := withdrawRequest(input, idempotencyKey)
 	var withdrawal BankConfirmation
-	if err := workflow.ExecuteActivity(ctx, a.Withdraw,
-		withdrawRequest(input, idempotencyKey),
-	).Get(ctx, &withdrawal); err != nil {
+	if err := workflow.ExecuteActivity(ctx, a.Withdraw, request).Get(ctx, &withdrawal); err != nil {
 		return TransferResult{}, err
 	}
 
 	// Deposit, and undo the withdrawal if it fails for good
-	if err := setStep(ctx, "Deposit"); err != nil {
-		return TransferResult{}, err
-	}
+	setStep(ctx, "Deposit")
+	request = depositRequest(input, idempotencyKey)
 	var deposit BankConfirmation
-	if err := workflow.ExecuteActivity(ctx, a.Deposit,
-		depositRequest(input, idempotencyKey),
-	).Get(ctx, &deposit); err != nil {
+	if err := workflow.ExecuteActivity(ctx, a.Deposit, request).Get(ctx, &deposit); err != nil {
 		if err := workflow.ExecuteActivity(ctx, a.UndoWithdraw, withdrawal).Get(ctx, nil); err != nil {
 			return TransferResult{}, err
 		}
@@ -107,9 +94,7 @@ func AccountTransferWorkflow(ctx workflow.Context, input TransferInput) (Transfe
 
 	// Send notification
 	result := TransferResult{WithdrawalID: withdrawal.ConfirmationID, DepositID: deposit.ConfirmationID}
-	if err := setStep(ctx, "Send notification"); err != nil {
-		return TransferResult{}, err
-	}
+	setStep(ctx, "Send notification")
 	if err := workflow.ExecuteActivity(ctx, a.SendNotification, result).Get(ctx, nil); err != nil {
 		return TransferResult{}, err
 	}
@@ -129,19 +114,17 @@ func depositRequest(input TransferInput, idempotencyKey string) BankRequest {
 }
 
 // setStep records the step in the Step Search Attribute, so it can be
-// filtered on in the Temporal UI.
-func setStep(ctx workflow.Context, step string) error {
-	return workflow.UpsertTypedSearchAttributes(ctx, stepAttribute.ValueSet(step))
+// filtered on in the Temporal UI. A failure here only affects the UI, so it is logged.
+func setStep(ctx workflow.Context, step string) {
+	if err := workflow.UpsertTypedSearchAttributes(ctx, stepAttribute.ValueSet(step)); err != nil {
+		workflow.GetLogger(ctx).Warn("Could not record the step", "step", step, "error", err)
+	}
 }
 
 // newIdempotencyKey returns a random key that stays the same when the
 // Workflow replays. The bank uses it to spot a retried withdraw or deposit.
-func newIdempotencyKey(ctx workflow.Context) (string, error) {
-	key, err := uuid.NewRandomFromReader(workflow.GetRandomStream(ctx, "idempotency-key"))
-	if err != nil {
-		return "", err
-	}
-	return key.String(), nil
+func newIdempotencyKey(ctx workflow.Context) string {
+	return uuid.Must(uuid.NewRandomFromReader(workflow.GetRandomStream(ctx, "idempotency-key"))).String()
 }
 
 // reason is the bank's message inside an Activity failure, without the
