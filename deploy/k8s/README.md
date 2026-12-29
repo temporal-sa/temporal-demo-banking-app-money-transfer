@@ -5,9 +5,11 @@ Basic single-environment deploy for `temporal-banking-app`.
 It runs:
 
 - `banking-app-server` — the Go server: the app and its API on port 8000, and the Worker callbacks on port 8001.
-- `banking-app-worker-python` — Python Temporal worker on task queue `MoneyTransfer`.
+- `banking-app-worker-python` — Python Temporal worker on task queue `MoneyTransfer`. The same Worker also runs one small Bug in Workflow Worker per browser, on `MoneyTransfer-bug-<session tag>` queues, and gets that list from the server over port 8001. So Bug in Workflow also needs the `banking-app-internal` path below.
 
 The `banking-app` Service and the IngressRoute carry port 8000 only. The Worker reaches port 8001 through the `banking-app-internal` Service, which nothing routes to from outside, and `networkpolicy.yaml` admits only the Worker to it. Never route `banking-app-internal` or port 8001: its routes let a caller post events and approvals for any transfer.
+
+Before you deploy, add the Search Attribute `Step` (Keyword) to the Temporal Cloud Namespace.
 
 The public URL is:
 

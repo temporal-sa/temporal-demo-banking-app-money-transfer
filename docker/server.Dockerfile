@@ -1,7 +1,7 @@
 # The banking demo's server: the SPA and the browser API on 8000, the Worker's
 # callbacks on 8001. Build from the repository root.
 
-FROM node:22-slim AS frontend
+FROM node:26-slim AS frontend
 WORKDIR /app
 COPY frontend/package.json frontend/package-lock.json ./
 RUN npm ci
@@ -12,7 +12,7 @@ RUN npm run build
 FROM frontend AS frontend-test
 RUN npm run lint
 
-FROM golang:1.26-alpine AS build
+FROM golang:1.27.5-alpine3.25 AS build
 WORKDIR /src
 COPY server/go.mod server/go.sum ./
 RUN go mod download
@@ -23,14 +23,14 @@ RUN --mount=type=cache,target=/root/.cache/go-build \
     CGO_ENABLED=0 go build -trimpath -ldflags="-s -w" -o /server .
 
 # The race detector needs cgo, which the Alpine image lacks: `make test`
-FROM golang:1.26 AS test
+FROM golang:1.27.5-trixie AS test
 WORKDIR /src
 COPY server/go.mod server/go.sum ./
 RUN go mod download
 COPY server/ .
 RUN go vet ./... && go test -race ./...
 
-FROM alpine:3.22
+FROM alpine:3.25.1
 # ca-certificates verifies Temporal Cloud's TLS certificate.
 RUN apk add --no-cache ca-certificates \
     && adduser -D -H -u 10001 server

@@ -27,6 +27,16 @@ dialog:modal { margin: auto; }
    its .72rem is too small to read from a distance. */
 .codeview { font-size: .8125rem; }
 
+/* A foldable block's header line: the whole line opens and closes the block. */
+.codeview .fold-toggle { all: unset; cursor: pointer; white-space: pre; }
+/* The marker sits in the gutter, between the line number and the code, so it never
+   covers code at any indent. */
+.codeview .ln.fold { position: relative; }
+.codeview .fold-toggle > span[aria-hidden] { position: absolute; left: 1.5rem; color: var(--green); }
+.codeview .fold-toggle:hover { color: var(--off-white); }
+.codeview .fold-toggle:focus-visible { outline: 1px solid var(--green); outline-offset: 1px; }
+.codeview .fold-count { color: var(--green); }
+
 /* A link styled as a button, held inert until the server supplies its URL. */
 a.button[aria-disabled="true"] { opacity: .5; cursor: not-allowed; }
 
@@ -38,3 +48,6 @@ a.button[aria-disabled="true"] { opacity: .5; cursor: not-allowed; }
 
 .legend { display: flex; flex-wrap: wrap; gap: .4rem 1rem; padding-top: .6rem; border-top: 1px solid var(--border); }
 .legend span { display: inline-flex; align-items: center; gap: .4rem; font-family: var(--font-mono); font-size: .66rem; text-transform: uppercase; letter-spacing: .05em; color: var(--slate-300); }
+
+/* Bug in Workflow: lines the deployed fix removed. */
+.codeview .ln.removed { background: rgba(255, 85, 85, .1); border-left-color: var(--red); text-decoration: line-through; opacity: .75; }

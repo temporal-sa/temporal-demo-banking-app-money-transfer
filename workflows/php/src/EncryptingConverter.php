@@ -2,6 +2,8 @@
 
 declare(strict_types=1);
 
+namespace Banking;
+
 use Temporal\Api\Common\V1\Payload;
 use Temporal\DataConverter\DataConverterInterface;
 use Temporal\DataConverter\PayloadConverterInterface;

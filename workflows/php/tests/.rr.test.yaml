@@ -1,0 +1,25 @@
+version: "3"
+
+# The test Worker, which tests/bootstrap.php starts against the test server.
+
+rpc:
+  listen: tcp://127.0.0.1:6002
+
+server:
+  command: "php worker.test.php"
+
+temporal:
+  address: ${TEMPORAL_ADDRESS:-127.0.0.1:7235}
+  activities:
+    num_workers: 4
+
+# WorkflowTestCase stores Activity mocks here.
+kv:
+  test:
+    driver: memory
+    config:
+      interval: 10
+
+logs:
+  level: warn
+  mode: production

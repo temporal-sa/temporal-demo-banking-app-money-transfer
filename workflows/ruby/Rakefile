@@ -1,0 +1,13 @@
+# frozen_string_literal: true
+
+require 'rake/testtask'
+
+# bundle exec rake test: every test in test/. The Workflow tests download
+# Temporal's test server and the Bug in Workflow Worker tests its dev server.
+Rake::TestTask.new(:test) do |t|
+  t.libs << 'test'
+  t.test_files = FileList['test/**/*_test.rb']
+  t.warning = false
+end
+
+task default: :test

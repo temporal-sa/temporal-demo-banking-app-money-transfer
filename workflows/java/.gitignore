@@ -1,2 +1,8 @@
 .gradle/
 build/
+
+# Files Eclipse and VS Code's Java extension create
+.classpath
+.project
+.settings/
+bin/

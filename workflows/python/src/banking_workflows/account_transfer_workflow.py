@@ -1,91 +1,94 @@
+"""The money transfer Workflow that every scenario but Bug in Workflow runs."""
+
 from __future__ import annotations
 
-import asyncio
 from datetime import timedelta
-from typing import Optional
+from functools import partial
 
 from temporalio import workflow
-
-from banking_workflows.shared_objects import (
-    DepositResponse,
-    TransferInput,
-    TransferOutput,
-    TransferStatus,
-)
+from temporalio.common import SearchAttributeKey
+from temporalio.exceptions import ActivityError, ApplicationError, is_cancelled_exception
 
 with workflow.unsafe.imports_passed_through():
-    from banking_workflows.activities import AccountTransferActivities
+    from banking_workflows.activities import TransferActivities
+    from banking_workflows.models import BankRequest, TransferInput, TransferResult
 
-TASK_QUEUE = "MoneyTransfer"
+# This demo uses Temporal's default Retry Policy: https://docs.temporal.io/encyclopedia/retry-policies
+# Settings: approval limit and Activity timeout
+APPROVAL_LIMIT = 1_000
+APPROVAL_SECONDS = 30
+
+STEP = SearchAttributeKey.for_keyword("Step")
+
+START_TO_CLOSE = timedelta(seconds=5)
+execute_activity = partial(workflow.execute_activity_method, start_to_close_timeout=START_TO_CLOSE)
 
 
 @workflow.defn
 class AccountTransferWorkflow:
-
-    def __init__(self) -> None:
-        self.progress = 0
-        self.transferState = ""
-        self.depositResponse = DepositResponse("")
-        self.start_to_close_timeout = timedelta(seconds=5)
-        self.retry_policy = AccountTransferActivities.retry_policy
+    """Moves money from one account to another. Every scenario but Bug in
+    Workflow runs it: the bank decides whether a step fails."""
 
     @workflow.run
-    async def transfer(self, input: TransferInput) -> TransferOutput:
-        workflow_type = workflow.info().workflow_type
-        logger = workflow.logger
-        logger.info(f"Simple workflow started {workflow_type}, input = {input}")
-        idempotencyKey = str(workflow.uuid4())
+    async def run(self, input: TransferInput) -> TransferResult:
+        idempotency_key = str(workflow.uuid4())
 
         # Validate
-        await workflow.execute_activity(
-            AccountTransferActivities.validate,
-            args=[input],
-            start_to_close_timeout=self.start_to_close_timeout,
-            retry_policy=self.retry_policy,
-        )
-        await self.updateProgress(25, 1)
+        set_step("Validate")  # Sets the Step Search Attribute for Temporal Advanced Visibility
+        await execute_activity(TransferActivities.validate, input)
+
+        # Large transfers wait for a bank employee's approval, before any money moves
+        if input.amount > APPROVAL_LIMIT:
+            set_step("Approval")
+            await execute_activity(TransferActivities.register_approval, input)
+            try:
+                await workflow.wait_condition(lambda: self.decided, timeout=timedelta(seconds=APPROVAL_SECONDS))
+            except TimeoutError:
+                await execute_activity(TransferActivities.remove_approval)
+                message = f"Approval not received within {APPROVAL_SECONDS} seconds"
+                raise ApplicationError(message, type="ApprovalTimeout", non_retryable=True)
+            if not self.approved:
+                raise ApplicationError("Transfer denied by a bank employee", type="ApprovalDenied", non_retryable=True)
 
         # Withdraw
-        await workflow.execute_activity(
-            AccountTransferActivities.withdraw,
-            args=[idempotencyKey, input.amount, workflow_type],
-            start_to_close_timeout=self.start_to_close_timeout,
-            retry_policy=self.retry_policy,
-        )
-        await self.updateProgress(50, 3)
+        set_step("Withdraw")
+        withdrawal = await execute_activity(TransferActivities.withdraw, BankRequest.withdrawal(input, idempotency_key))
 
-        # Deposit
-        self.depositResponse = await workflow.execute_activity(
-            AccountTransferActivities.deposit,
-            args=[idempotencyKey, input.amount, workflow_type],
-            start_to_close_timeout=self.start_to_close_timeout,
-            retry_policy=self.retry_policy,
-        )
-        await self.updateProgress(75, 1)
+        # Deposit, and undo the withdrawal if it fails for good
+        set_step("Deposit")
+        try:
+            deposit = await execute_activity(TransferActivities.deposit, BankRequest.deposit(input, idempotency_key))
+        except ActivityError as err:
+            if is_cancelled_exception(err):
+                raise
+            await execute_activity(TransferActivities.undo_withdraw, withdrawal)
+            raise ApplicationError(reason(err), type="DepositFailed", non_retryable=True)
 
-        # Send Notification
-        await workflow.execute_activity(
-            AccountTransferActivities.sendNotification,
-            args=[input],
-            start_to_close_timeout=self.start_to_close_timeout,
-            retry_policy=self.retry_policy,
-        )
-        await self.updateProgress(100, 1, "finished")
+        # Send notification
+        result = TransferResult(withdrawalId=withdrawal.confirmationId, depositId=deposit.confirmationId)
+        set_step("Send notification")
+        await execute_activity(TransferActivities.send_notification, result)
+        return result
 
-        return TransferOutput(DepositResponse(self.depositResponse.get_chargeId()))
+    # A bank employee's decision arrives as a Signal. Helpers, including set_step, are below.
+    def __init__(self) -> None:
+        self.decided = False
+        self.approved = False
 
-    @workflow.query(name="transferStatus")
-    def queryTransferStatus(self) -> TransferStatus:
-        workflow.logger.info("Workflow has been queried")
-        return TransferStatus(
-            self.progress, self.transferState, "", self.depositResponse, 0
-        )
+    @workflow.signal(name="approveTransfer")
+    def approve_transfer(self) -> None:
+        self.decided, self.approved = True, True
 
-    async def updateProgress(
-        self, progress: int, sleep: int, transferState: Optional[str] = "running"
-    ) -> None:
-        if sleep > 0:
-            await asyncio.sleep(sleep)
+    @workflow.signal(name="denyTransfer")
+    def deny_transfer(self) -> None:
+        self.decided, self.approved = True, False
 
-        self.transferState = transferState
-        self.progress = progress
+
+def set_step(step: str) -> None:
+    workflow.upsert_search_attributes([STEP.value_set(step)])
+
+
+def reason(err: ActivityError) -> str:
+    if isinstance(err.cause, ApplicationError):
+        return err.cause.message
+    return str(err)

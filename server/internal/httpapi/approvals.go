@@ -37,8 +37,12 @@ func (s *Server) pendingApprovals(w http.ResponseWriter, _ *http.Request, sess *
 	writeJSON(w, http.StatusOK, list)
 }
 
-// approveSignal is the Signal every SDK's Human in the Loop Workflow waits on.
-const approveSignal = "approveTransfer"
+// approveSignal and denySignal are the Signals a Workflow waiting for approval
+// takes: the bank employee's decision.
+const (
+	approveSignal = "approveTransfer"
+	denySignal    = "denyTransfer"
+)
 
 // approvalStep is the step the Workers report the approval wait as; the
 // server reports the employee's decision on it too.
@@ -72,17 +76,23 @@ func (s *Server) approve(w http.ResponseWriter, r *http.Request, sess *session.S
 	writeJSON(w, http.StatusOK, map[string]string{"status": "approved", "transfer_id": t.ID})
 }
 
-// deny takes the transfer off the pending approvals and sends nothing: the
-// Workflow waits out its approval time and fails with ApprovalTimeout, and the
-// withdrawal isn't reversed. The denial ends the transfer's stream at once; its
-// place among the open transfers is freed when the Worker reports the timeout.
+// deny Signals the Workflow to stop: it fails with ApprovalDenied at once. The
+// approval comes before the withdrawal, so no money has moved. The denial ends
+// the transfer's stream and frees its place among the open transfers. If the
+// Signal fails, the approval stays pending so the employee can try again.
 func (s *Server) deny(w http.ResponseWriter, r *http.Request, sess *session.Session) {
 	t, ok := s.pendingTransfer(w, r, sess)
 	if !ok {
 		return
 	}
+	if err := s.Temporal.SignalWorkflow(r.Context(), t.WorkflowID, denySignal); err != nil {
+		s.log().Error("signalling a transfer's denial", "workflow_id", t.WorkflowID, "error", err)
+		writeDetail(w, http.StatusInternalServerError, "Couldn't signal the transfer's Workflow")
+		return
+	}
 	s.Sessions.ClearApproval(t)
-	t.Events.Append(newEvent(t, approvalStep, "failed", "Transfer denied — the Workflow fails with ApprovalTimeout when the approval window closes"))
+	s.open.release(t.WorkflowID)
+	t.Events.Append(newEvent(t, approvalStep, "failed", "Transfer denied by bank operations"))
 	writeJSON(w, http.StatusOK, map[string]string{"status": "denied", "transfer_id": t.ID})
 }
 

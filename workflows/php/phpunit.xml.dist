@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!-- Run from this folder: vendor/bin/phpunit. tests/bootstrap.php starts the servers the tests need. -->
+<phpunit xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:noNamespaceSchemaLocation="vendor/phpunit/phpunit/phpunit.xsd"
+         bootstrap="tests/bootstrap.php"
+         colors="true"
+         displayDetailsOnTestsThatTriggerWarnings="true"
+         cacheDirectory=".phpunit.cache">
+    <testsuites>
+        <testsuite name="worker">
+            <directory>tests</directory>
+        </testsuite>
+    </testsuites>
+    <php>
+        <!-- Ports that differ from a dev server and the Worker's own RoadRunner. -->
+        <env name="TEMPORAL_ADDRESS" value="127.0.0.1:7235" force="true"/>
+        <env name="TEMPORAL_NAMESPACE" value="default" force="true"/>
+        <env name="RR_RPC" value="tcp://127.0.0.1:6002" force="true"/>
+        <env name="ROADRUNNER_BINARY" value="rr"/>
+        <env name="BANKING_ENCRYPT" value="" force="true"/>
+    </php>
+</phpunit>

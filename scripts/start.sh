@@ -46,7 +46,7 @@ case "$WORKER" in
   java)       WORKER_CMD="cd workflows/java && gradle run --quiet --console=plain" ;;
   dotnet)     WORKER_CMD="cd workflows/dotnet && dotnet run -c Release" ;;
   ruby)       WORKER_CMD="cd workflows/ruby && bundle install --quiet && bundle exec ruby worker.rb" ;;
-  php)        WORKER_CMD="cd workflows/php && composer install --quiet && rr serve -c .rr.yaml" ;;
+  php)        WORKER_CMD="cd workflows/php && composer install --quiet && php serve.php" ;;
   rust)       WORKER_CMD="cd workflows/rust && cargo run --release" ;;
   *)
     echo "Unknown worker: $WORKER (supported: python, go, typescript, java, dotnet, ruby, php, rust)"
@@ -86,6 +86,14 @@ if [ -n "$CLOUD_ENV" ]; then
   set -a
   source "$CLOUD_ENV"
   set +a
+  # cloud.env names the mTLS files TEMPORAL_CERT_PATH and TEMPORAL_KEY_PATH.
+  # The server and the Workers read the SDK's names for them, so set those too.
+  if [ -n "${TEMPORAL_CERT_PATH:-}" ] && [ -z "${TEMPORAL_TLS_CLIENT_CERT_PATH:-}" ]; then
+    export TEMPORAL_TLS_CLIENT_CERT_PATH="$TEMPORAL_CERT_PATH"
+  fi
+  if [ -n "${TEMPORAL_KEY_PATH:-}" ] && [ -z "${TEMPORAL_TLS_CLIENT_KEY_PATH:-}" ]; then
+    export TEMPORAL_TLS_CLIENT_KEY_PATH="$TEMPORAL_KEY_PATH"
+  fi
   # Build env string for passing to subprocesses
   CLOUD_VARS="$(grep -v '^#' "$CLOUD_ENV" | grep -v '^$' | grep '=' | xargs)"
 fi

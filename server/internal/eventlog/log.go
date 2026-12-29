@@ -45,7 +45,7 @@ func (e Event) FinalStatus() (string, bool) {
 		return "failed", true
 	case e.Status == "failed" && e.Step == "approval_wait":
 		// Denied, or nobody approved in time: the Workflow fails with
-		// ApprovalTimeout and nothing is reversed.
+		// ApprovalDenied or ApprovalTimeout before any money moved.
 		return "failed", true
 	case e.Status == TimedOut && e.Step == WorkflowStep:
 		return TimedOut, true

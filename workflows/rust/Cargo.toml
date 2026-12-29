@@ -2,20 +2,31 @@
 name = "banking-worker"
 version = "0.1.0"
 edition = "2024"
-rust-version = "1.92"
+rust-version = "1.101"
 publish = false
 
 [dependencies]
 aes-gcm = "0.10"
 chrono = { version = "0.4", default-features = false, features = ["clock"] }
 futures = "0.3"
+gethostname = "1"
 prost = "0.14"
-reqwest = { version = "0.12", default-features = false, features = ["json"] }
+reqwest = { version = "0.13", default-features = false, features = ["json"] }
 serde = { version = "1", features = ["derive"] }
 serde_json = "1"
-temporalio-client = "=1.1.2"
-temporalio-common = "=1.1.2"
-temporalio-macros = "=1.1.2"
-temporalio-sdk = "=1.1.2"
-temporalio-workflow = "=1.1.2"
-tokio = { version = "1.47", features = ["macros", "rt-multi-thread", "time"] }
+temporalio-client = "=1.4.0"
+temporalio-common = "=1.4.0"
+temporalio-macros = "=1.4.0"
+temporalio-sdk = "=1.4.0"
+temporalio-workflow = "=1.4.0"
+tokio = { version = "1.47", features = ["macros", "rt-multi-thread", "time", "signal", "sync"] }
+
+[features]
+# Test-only hooks, such as making a bug Worker crash.
+testing = []
+
+[dev-dependencies]
+# Turns on the testing feature for the integration tests.
+banking-worker = { path = ".", features = ["testing"] }
+temporalio-sdk = { version = "=1.4.0", features = ["testing"] }
+wiremock = "0.6"

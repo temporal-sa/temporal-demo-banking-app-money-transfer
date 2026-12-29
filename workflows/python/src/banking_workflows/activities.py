@@ -1,235 +1,154 @@
+"""The money transfer Activities. They call the bank, and report each step to
+the app's server so the browser can show it."""
+
 from __future__ import annotations
 
 import asyncio
-import logging
-import os
-from datetime import timedelta
+from collections.abc import Callable
+from typing import Any
 
 from temporalio import activity
-from temporalio.common import RetryPolicy
 from temporalio.exceptions import ApplicationError
 
-from banking_workflows.shared_objects import DepositResponse, TransferInput
+from banking_workflows.backend import BackendClient
+from banking_workflows.bank import BankClient, BankError
+from banking_workflows.models import BankConfirmation, BankRequest, TransferInput, TransferResult
 
-logging.basicConfig(level=logging.INFO)
-
-_BACKEND_URL = os.environ.get("BANKING_BACKEND_URL", "")
-
-
-async def _emit_event(
-    workflow_id: str,
-    step: str,
-    status: str,
-    *,
-    attempt: int = 1,
-    max_attempts: int = 1,
-    error: str | None = None,
-    detail: str = "",
-) -> None:
-    """Push an SSE event to the backend for the UI."""
-    if _BACKEND_URL:
-        import aiohttp
-        from datetime import datetime
-
-        payload = {
-            "workflow_id": workflow_id,
-            "step": step,
-            "status": status,
-            "attempt": attempt,
-            "max_attempts": max_attempts,
-            "error": error,
-            "detail": detail,
-            "timestamp": datetime.now().isoformat(),
-        }
-        try:
-            async with aiohttp.ClientSession() as session:
-                async with session.post(
-                    f"{_BACKEND_URL}/api/internal/events", json=payload
-                ) as resp:
-                    resp.raise_for_status()
-        except Exception:
-            pass
+# The attempt count the browser shows next to a retrying step. Activities
+# themselves have no attempt limit.
+EVENT_MAX_ATTEMPTS = 10
 
 
-async def _register_pending_approval(workflow_id: str, payload: dict) -> None:
-    if _BACKEND_URL:
-        import aiohttp
-
-        try:
-            async with aiohttp.ClientSession() as session:
-                async with session.post(
-                    f"{_BACKEND_URL}/api/internal/pending-approvals/{workflow_id}",
-                    json=payload,
-                ) as resp:
-                    resp.raise_for_status()
-        except Exception:
-            pass
+def workflow_id() -> str:
+    """The transfer's Workflow ID, which every callback to the API carries."""
+    workflow_id = activity.info().workflow_id
+    if not workflow_id:
+        raise ApplicationError(
+            "These Activities run only from a transfer Workflow", non_retryable=True
+        )
+    return workflow_id
 
 
-async def _remove_pending_approval(workflow_id: str) -> None:
-    if _BACKEND_URL:
-        import aiohttp
+class TransferActivities:
+    """The Activities, with the API and bank clients they use injected when
+    the Worker starts."""
 
-        try:
-            async with aiohttp.ClientSession() as session:
-                async with session.delete(
-                    f"{_BACKEND_URL}/api/internal/pending-approvals/{workflow_id}",
-                ) as resp:
-                    resp.raise_for_status()
-        except Exception:
-            pass
+    def __init__(self, backend: BackendClient, bank: BankClient) -> None:
+        self.backend = backend
+        self.bank = bank
 
-
-class AccountTransferActivities:
-
-    API_DOWNTIME = "AccountTransferWorkflowAPIDowntime"
-    INVALID_ACCOUNT = "AccountTransferWorkflowInvalidAccount"
-
-    retry_policy = RetryPolicy(
-        initial_interval=timedelta(seconds=1),
-        backoff_coefficient=2,
-        maximum_interval=timedelta(seconds=30),
-    )
-
-    async def simulate_external_operation_ms(self, ms: int):
-        try:
-            await asyncio.sleep(ms / 1000)
-        except InterruptedError as e:
-            print(e.__traceback__)
-
-    async def simulate_external_operation(
-        self, ms: int, workflow_type: str, attempt: int
-    ):
-        await self.simulate_external_operation_ms(ms / attempt)
-        return workflow_type if attempt < 5 else "NoError"
+    def all(self) -> list[Callable[..., Any]]:
+        """Every Activity, to register on a Worker."""
+        return [
+            self.validate,
+            self.withdraw,
+            self.deposit,
+            self.undo_withdraw,
+            self.send_notification,
+            self.register_approval,
+            self.remove_approval,
+        ]
 
     @activity.defn
-    async def validate(self, input: TransferInput) -> str:
-        activity.logger.info(f"Validate activity started. Input {input}")
-        workflow_id = activity.info().workflow_id
-        await _emit_event(workflow_id, "validate", "running")
-
-        await self.simulate_external_operation_ms(1000)
-
-        await _emit_event(
-            workflow_id, "validate", "completed",
+    async def validate(self, input: TransferInput) -> None:
+        """Checks the transfer."""
+        id = workflow_id()
+        await self.backend.emit(id, "validate", "running")
+        await asyncio.sleep(1)
+        await self.backend.emit(
+            id, "validate", "completed",
             detail=f"Validated: {input.fromAccount} -> {input.toAccount}",
         )
-        return "SUCCESS"
 
     @activity.defn
-    async def withdraw(
-        self, idempotencyKey: str, amount: float, workflow_type: str
-    ) -> str:
-        activity.logger.info(f"Withdraw activity started. amount {amount}")
-        workflow_id = activity.info().workflow_id
-        attempt = activity.info().attempt
-        await _emit_event(workflow_id, "withdraw", "running", attempt=attempt, max_attempts=10)
-
-        error = await self.simulate_external_operation(1000, workflow_type, attempt)
-        activity.logger.info(
-            f"Withdraw call complete, type {workflow_type}, error {error}"
+    async def withdraw(self, request: BankRequest) -> BankConfirmation:
+        """Takes the money out of the sending account."""
+        id, attempt = workflow_id(), activity.info().attempt
+        await self.backend.emit(
+            id, "withdraw", "running", attempt=attempt, max_attempts=EVENT_MAX_ATTEMPTS
         )
+        try:
+            confirmation_id = await self.bank.withdraw(id, request, attempt)
+        except BankError as err:
+            raise await self._failed(id, "withdraw", attempt, err) from None
+        await self.backend.emit(
+            id, "withdraw", "completed",
+            detail=f"Withdrawn ${request.amount:.2f} ({confirmation_id})",
+        )
+        return BankConfirmation(confirmationId=confirmation_id)
 
-        if self.API_DOWNTIME == error:
-            await _emit_event(
-                workflow_id, "withdraw", "retrying",
-                attempt=attempt, max_attempts=10,
-                error="Withdraw API unavailable",
+    @activity.defn
+    async def deposit(self, request: BankRequest) -> BankConfirmation:
+        """Puts the money in the receiving account."""
+        id, attempt = workflow_id(), activity.info().attempt
+        await self.backend.emit(
+            id, "deposit", "running", attempt=attempt, max_attempts=EVENT_MAX_ATTEMPTS
+        )
+        try:
+            confirmation_id = await self.bank.deposit(id, request, attempt)
+        except BankError as err:
+            raise await self._failed(id, "deposit", attempt, err) from None
+        await self.backend.emit(
+            id, "deposit", "completed",
+            detail=f"Deposited ${request.amount:.2f} ({confirmation_id})",
+        )
+        return BankConfirmation(confirmationId=confirmation_id)
+
+    @activity.defn
+    async def undo_withdraw(self, withdrawal: BankConfirmation) -> BankConfirmation:
+        """Reverses a withdrawal, given the bank's confirmation for it."""
+        id, attempt = workflow_id(), activity.info().attempt
+        await self.backend.emit(id, "undo_withdraw", "running")
+        try:
+            confirmation_id = await self.bank.undo_withdraw(
+                id, withdrawal.confirmationId, attempt
             )
-            raise ApplicationError("Withdraw activity failed, API unavailable")
-
-        await _emit_event(
-            workflow_id, "withdraw", "completed",
-            detail=f"Withdrawn ${amount:.2f}",
+        except BankError as err:
+            raise await self._failed(id, "undo_withdraw", attempt, err) from None
+        await self.backend.emit(
+            id, "undo_withdraw", "completed",
+            detail=f"Withdrawal {withdrawal.confirmationId} reversed ({confirmation_id})",
         )
-        return "SUCCESS"
+        return BankConfirmation(confirmationId=confirmation_id)
 
     @activity.defn
-    async def deposit(
-        self, idempotencyKey: str, amount: float, workflow_type: str
-    ) -> DepositResponse:
-        activity.logger.info(f"Deposit activity started. amount {amount}")
-        workflow_id = activity.info().workflow_id
-        attempt = activity.info().attempt
-        await _emit_event(workflow_id, "deposit", "running", attempt=attempt, max_attempts=10)
-
-        error = await self.simulate_external_operation(1000, workflow_type, attempt)
-        activity.logger.info(
-            f"Deposit activity complete. type {workflow_type} error {error}"
+    async def send_notification(self, result: TransferResult) -> None:
+        """Tells the customer the transfer finished."""
+        await asyncio.sleep(1)
+        await self.backend.emit(
+            workflow_id(), "send_notification_success", "completed",
+            detail=f"Customer notified: Transfer completed successfully! Confirmation {result.depositId}",
         )
-
-        if self.INVALID_ACCOUNT == error:
-            await _emit_event(
-                workflow_id, "deposit", "failed",
-                error="Account is invalid",
-            )
-            raise ApplicationError(
-                "Deposit activity failed, account is invalid",
-                type="InvalidAccount",
-                non_retryable=True,
-            )
-
-        await _emit_event(
-            workflow_id, "deposit", "completed",
-            detail=f"Deposited ${amount:.2f}",
-        )
-        return DepositResponse("example-transfer-id")
 
     @activity.defn
-    async def sendNotification(self, input: TransferInput) -> str:
-        activity.logger.info(f"Send notification activity started. input = {input}")
-        workflow_id = activity.info().workflow_id
-
-        await self.simulate_external_operation_ms(1000)
-
-        await _emit_event(
-            workflow_id, "send_notification_success", "completed",
-            detail="Customer notified: Transfer completed successfully!",
+    async def register_approval(self, input: TransferInput) -> None:
+        """Puts the transfer on the Bank Operations tab."""
+        id = workflow_id()
+        await self.backend.emit(
+            id, "approval_wait", "running", detail="Awaiting bank employee approval..."
         )
-        return "SUCCESS"
+        await self.backend.register_approval(id, input)
 
     @activity.defn
-    async def undoWithdraw(self, amount: float) -> bool:
-        workflow_id = activity.info().workflow_id
-        await _emit_event(workflow_id, "undo_withdraw", "running")
-
-        await self.simulate_external_operation_ms(1000)
-
-        await _emit_event(
-            workflow_id, "undo_withdraw", "completed",
-            detail=f"Withdrawal reversed: ${amount:.2f}",
-        )
-        return True
-
-    @activity.defn
-    async def registerApproval(self, input: TransferInput) -> str:
-        """Register a pending approval for the Bank Operations tab."""
-        workflow_id = activity.info().workflow_id
-        await _emit_event(
-            workflow_id, "approval_wait", "running",
-            detail="Awaiting bank employee approval...",
-        )
-        from datetime import datetime
-
-        await _register_pending_approval(
-            workflow_id,
-            {
-                "from_account": input.fromAccount,
-                "to_account": input.toAccount,
-                "amount": input.amount,
-                "created_at": datetime.now().isoformat(),
-            },
-        )
-        return "SUCCESS"
-
-    @activity.defn
-    async def removeApproval(self, input: TransferInput) -> str:
-        """Remove a pending approval after timeout/denial."""
-        workflow_id = activity.info().workflow_id
-        await _remove_pending_approval(workflow_id)
-        await _emit_event(
-            workflow_id, "approval_wait", "failed",
+    async def remove_approval(self) -> None:
+        """Takes the transfer off the Bank Operations tab after a timeout."""
+        id = workflow_id()
+        await self.backend.remove_approval(id)
+        await self.backend.emit(
+            id, "approval_wait", "failed",
             detail="Approval timed out — transfer denied automatically",
         )
-        return "SUCCESS"
+
+    async def _failed(self, id: str, step: str, attempt: int, err: BankError) -> ApplicationError:
+        """Reports the bank's refusal to the browser and turns it into an
+        Activity failure. Temporal retries a 5xx, such as an outage, and
+        doesn't retry a 4xx, such as an invalid account, so the Workflow can
+        undo what's done."""
+        if not err.retryable:
+            await self.backend.emit(id, step, "failed", error=err.message)
+            return ApplicationError(err.message, type="BankRejected", non_retryable=True)
+        await self.backend.emit(
+            id, step, "retrying",
+            attempt=attempt, max_attempts=EVENT_MAX_ATTEMPTS, error=err.message,
+        )
+        return ApplicationError(err.message, type="BankUnavailable")

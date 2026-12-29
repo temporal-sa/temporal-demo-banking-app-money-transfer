@@ -1,5 +1,10 @@
 version: "3"
 
+# The main Worker: every scenario but Bug in Workflow, on the shared queue.
+# Start it with `php serve.php` in this folder. That runs `rr serve -c .rr.yaml`
+# and adds the TLS settings for Temporal Cloud when TEMPORAL_API_KEY or a client
+# certificate is set. For a local dev server, `rr serve -c .rr.yaml` is enough.
+
 rpc:
   listen: tcp://127.0.0.1:6001
 
@@ -12,6 +17,21 @@ temporal:
   activities:
     num_workers: 4
 
+# Bug in Workflow runs on each browser's own queue, with its own Worker.
+# RoadRunner fixes its queues when it starts, so bug_workers.php runs each of
+# those Workers as a RoadRunner process of its own, with .rr.bug.yaml.
+service:
+  bug-workers:
+    command: "php bug_workers.php"
+    # It stops its Workers at the same time, in up to 7 seconds.
+    timeout_stop_sec: 8
+    remain_after_exit: true
+    restart_sec: 1
+
 logs:
   level: info
   mode: production
+
+# Stop within Docker's 10-second stop grace period.
+endure:
+  grace_period: 9s

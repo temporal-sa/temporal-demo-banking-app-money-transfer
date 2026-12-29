@@ -2,53 +2,51 @@
 
 declare(strict_types=1);
 
-use Temporal\DataConverter\BinaryConverter;
-use Temporal\DataConverter\DataConverter;
-use Temporal\DataConverter\JsonConverter;
-use Temporal\DataConverter\NullConverter;
-use Temporal\DataConverter\ProtoConverter;
-use Temporal\DataConverter\ProtoJsonConverter;
+// The PHP worker that RoadRunner runs. RoadRunner owns the connection to
+// Temporal (see .rr.yaml) and starts this script for its PHP worker pool.
+//
+// It runs one of two Workers:
+// - the main Worker, with every scenario but Bug in Workflow, on the shared
+//   queue (php serve.php, which runs rr serve -c .rr.yaml);
+// - a Bug in Workflow Worker, on one browser's queue, when bug_workers.php
+//   starts it with BANKING_BUG_QUEUE set (rr serve -c .rr.bug.yaml).
+
+use Banking\BackendClient;
+use Banking\BankClient;
+use Banking\EncryptingConverter;
+use Banking\StderrLogger;
+use Banking\TemporalConnection;
+use Banking\TransferActivities;
+use Banking\TransferSettings;
+use Banking\Workers;
 use Temporal\WorkerFactory;
 
-ini_set('display_errors', 'stderr');
+\ini_set('display_errors', 'stderr');
 require __DIR__ . '/vendor/autoload.php';
 
-$taskQueue = getenv('TEMPORAL_TASK_QUEUE') ?: 'MoneyTransfer';
-$backendUrl = rtrim(getenv('BANKING_BACKEND_URL') ?: '', '/');
+$backendUrl = \getenv('BANKING_BACKEND_URL') ?: '';
+$activities = new TransferActivities(new BackendClient($backendUrl), new BankClient($backendUrl));
+// RoadRunner sends the API key, if one is set, with each call to Temporal.
+$factory = WorkerFactory::create(Workers::dataConverter(), null, TemporalConnection::fromEnvironment()->credentials());
+$logger = new StderrLogger();
 
-$converter = null;
-if (EncryptingConverter::enabled()) {
-    fwrite(STDERR, "Encrypting payloads\n");
-    // The plain converters stay for decoding: the API doesn't use the codec, so
-    // Workflow input arrives in plain JSON.
-    $converter = new DataConverter(
-        new EncryptingConverter(DataConverter::createDefault()),
-        new NullConverter(),
-        new BinaryConverter(),
-        new ProtoJsonConverter(),
-        new ProtoConverter(),
-        new JsonConverter(),
+$bugQueue = \getenv('BANKING_BUG_QUEUE') ?: '';
+if ($bugQueue === '') {
+    $taskQueue = \getenv('TEMPORAL_TASK_QUEUE') ?: TransferSettings::TASK_QUEUE;
+    Workers::main($factory, $taskQueue, $activities);
+    // RoadRunner starts several of these processes, so this shows once for each.
+    if (EncryptingConverter::enabled()) {
+        $logger->info('Encrypting payloads');
+    }
+    $logger->info("PHP worker started, listening on task queue: {$taskQueue}");
+} else {
+    Workers::bug(
+        $factory,
+        $bugQueue,
+        \getenv('BANKING_BUG_VERSION') ?: TransferSettings::BUG_VERSION,
+        \getenv('BANKING_BUG_IDENTITY') ?: '',
+        $activities,
     );
 }
 
-// RoadRunner owns the connection to Temporal (see .rr.yaml) and runs this script
-// as its PHP worker pool.
-$factory = WorkerFactory::create($converter);
-$worker = $factory->newWorker($taskQueue);
-// The SDK has no dynamic Workflows, so each scenario's Workflow Type is
-// registered by name. They all run the same code.
-$worker->registerWorkflowTypes(
-    AccountTransferWorkflow::class,
-    AdvancedVisibilityTransfer::class,
-    ApprovalTransfer::class,
-    ApiDowntimeTransfer::class,
-    RecoverableFailureTransfer::class,
-    InvalidAccountTransfer::class,
-);
-$worker->registerActivity(
-    TransferActivities::class,
-    static fn () => new TransferActivities(new BackendClient($backendUrl)),
-);
-
-fwrite(STDERR, "PHP worker started, listening on task queue: {$taskQueue}\n");
 $factory->run();

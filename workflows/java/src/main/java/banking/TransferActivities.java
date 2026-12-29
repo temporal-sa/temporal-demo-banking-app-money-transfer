@@ -1,22 +1,25 @@
 package banking;
 
-import banking.Transfers.DepositResponse;
+import banking.Transfers.BankConfirmation;
+import banking.Transfers.BankRequest;
 import banking.Transfers.TransferInput;
+import banking.Transfers.TransferResult;
 import io.temporal.activity.ActivityInterface;
 
 @ActivityInterface
 public interface TransferActivities {
-    String validate(TransferInput input);
+    void validate(TransferInput input);
 
-    String withdraw(String idempotencyKey, double amount, String workflowType);
+    BankConfirmation withdraw(BankRequest request);
 
-    DepositResponse deposit(String idempotencyKey, double amount, String workflowType);
+    BankConfirmation deposit(BankRequest request);
 
-    String sendNotification();
+    /** Reverses a withdrawal, given the bank's confirmation for it. */
+    BankConfirmation undoWithdraw(BankConfirmation withdrawal);
 
-    boolean undoWithdraw(double amount);
+    void sendNotification(TransferResult result);
 
-    String registerApproval(TransferInput input);
+    void registerApproval(TransferInput input);
 
-    String removeApproval();
+    void removeApproval();
 }

@@ -1,0 +1,9 @@
+# Used by `make ide`, over docker-compose.yml: everything but the Worker runs in
+# Docker, and you run the Worker from your IDE. The Worker sends its step
+# updates and reaches the fake bank on the server's callback port, 8001, so this
+# publishes it, on 127.0.0.1 only: nothing outside this machine can reach it.
+
+services:
+  backend:
+    ports:
+      - "127.0.0.1:8001:8001"

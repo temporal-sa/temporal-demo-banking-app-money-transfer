@@ -14,7 +14,8 @@ interface TransferFormProps {
   onBack: () => void
 }
 
-const QUICK_AMOUNTS = [50, 100, 250, 500]
+// $1,500 is over the approval limit, so it waits for a bank employee's approval.
+const QUICK_AMOUNTS = [100, 250, 500, 1500]
 
 export function TransferForm({
   accounts,

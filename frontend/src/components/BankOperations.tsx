@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 import '../kit/js/live.js'
 import type { LivePoll } from '../kit/js/live.js'
-import type { Settings } from '../types'
+import { APPROVAL_LIMIT } from '../scenarios'
 import { Icon } from './Icon'
 
 interface PendingTransfer {
@@ -14,11 +14,7 @@ interface PendingTransfer {
 
 type Decision = 'approved' | 'denied'
 
-interface BankOperationsProps {
-  settings: Settings
-}
-
-export function BankOperations({ settings }: BankOperationsProps) {
+export function BankOperations() {
   const [pendingApprovals, setPendingApprovals] = useState<PendingTransfer[]>([])
   const [processedTransfers, setProcessedTransfers] = useState<Record<string, Decision>>({})
   const [sending, setSending] = useState<string | null>(null)
@@ -66,8 +62,12 @@ export function BankOperations({ settings }: BankOperationsProps) {
 
   const formatCurrency = (amount: number) =>
     new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' }).format(amount)
+  const approvalLimit = new Intl.NumberFormat('en-US', {
+    style: 'currency',
+    currency: 'USD',
+    maximumFractionDigits: 0,
+  }).format(APPROVAL_LIMIT)
 
-  const isHITL = settings.scenario === 'human_in_the_loop'
   const decisions = Object.values(processedTransfers)
 
   return (
@@ -83,11 +83,9 @@ export function BankOperations({ settings }: BankOperationsProps) {
 
         <div className="stats">
           <div className="card stat">
-            <span className="stat-label">Approvals</span>
-            <span className={`stat-value ${isHITL ? '' : 'text-t-slate'}`}>
-              {isHITL ? 'Active' : 'Standby'}
-            </span>
-            <span className="stat-note">Human-in-the-Loop scenario</span>
+            <span className="stat-label">Approval limit</span>
+            <span className="stat-value">{approvalLimit}</span>
+            <span className="stat-note">larger transfers wait here</span>
           </div>
           <div className="card stat">
             <span className="stat-label">Pending</span>
@@ -106,20 +104,12 @@ export function BankOperations({ settings }: BankOperationsProps) {
           </div>
         </div>
 
-        {!isHITL ? (
-          <div className="card ops-card text-center grid gap-2">
-            <p className="heading">No active approvals</p>
-            <p className="text-sm text-t-slate">
-              Switch to the Human-in-the-Loop scenario in settings to see transfers that need a
-              bank employee's approval.
-            </p>
-          </div>
-        ) : pendingApprovals.length === 0 && decisions.length === 0 ? (
+        {pendingApprovals.length === 0 && decisions.length === 0 ? (
           <div className="card ops-card text-center grid gap-2">
             <p className="heading">Waiting for transfers</p>
             <p className="text-sm text-t-slate">
-              Start a transfer from the Customer app tab. It appears here for approval after the
-              withdrawal step.
+              Send a transfer over {approvalLimit} from the Customer app tab. It
+              appears here for approval before any money moves.
             </p>
           </div>
         ) : (
