@@ -52,7 +52,8 @@ type Config struct {
 	StreamKeepAlive time.Duration
 
 	// BankDelay is how long the fake bank waits before it answers a withdraw
-	// or deposit, so each step is visible in the demo (default 1s).
+	// or deposit, so each step is visible in the demo (default 2s). Every
+	// Worker gives up on a bank call after 2.5s, so keep it below that.
 	BankDelay time.Duration
 
 	// Sessions bound the memory browser sessions use: SessionTTL evicts a
@@ -157,7 +158,7 @@ func Load(getenv func(string) string) (Config, error) {
 		InternalAddr:    env("BANKING_INTERNAL_ADDR", ":8001"),
 		TaskQueue:       env("TEMPORAL_TASK_QUEUE", DefaultTaskQueue),
 		StreamKeepAlive: 15 * time.Second,
-		BankDelay:       time.Second,
+		BankDelay:       2 * time.Second,
 	}
 	var err error
 	if cfg.WorkflowExecutionTimeout, err = duration("BANKING_WORKFLOW_EXECUTION_TIMEOUT", 5*time.Minute); err != nil {
