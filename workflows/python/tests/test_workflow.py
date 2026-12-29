@@ -3,6 +3,7 @@ saved histories."""
 
 from __future__ import annotations
 
+import asyncio
 import json
 import uuid
 from collections.abc import AsyncIterator
@@ -19,7 +20,7 @@ from temporalio.client import (
     WorkflowFailureError,
     WorkflowHistory,
 )
-from temporalio.exceptions import ApplicationError
+from temporalio.exceptions import ApplicationError, CancelledError
 from temporalio.testing import WorkflowEnvironment
 from temporalio.worker import Replayer, Worker
 
@@ -46,8 +47,9 @@ class FakeActivities:
     """Stands in for the Activities: records which ran, in order, and what
     they were given."""
 
-    def __init__(self, deposit_fails: bool = False) -> None:
+    def __init__(self, deposit_fails: bool = False, deposit_hangs: bool = False) -> None:
         self.deposit_fails = deposit_fails
+        self.deposit_hangs = deposit_hangs
         self.calls: list[str] = []
         self.keys: list[str] = []
         self.undone = ""
@@ -77,6 +79,10 @@ class FakeActivities:
     async def deposit(self, request: BankRequest) -> BankConfirmation:
         self.calls.append("deposit")
         self.keys.append(request.idempotencyKey)
+        # Heartbeats until the Activity is cancelled.
+        while self.deposit_hangs:
+            activity.heartbeat()
+            await asyncio.sleep(0.1)
         if self.deposit_fails:
             raise ApplicationError("Account is invalid", type="BankRejected", non_retryable=True)
         return BankConfirmation(confirmationId="CONF-D")
@@ -194,6 +200,23 @@ async def test_undoes_the_withdrawal_when_the_deposit_fails(env: WorkflowEnviron
     assert failure.message == "Account is invalid"
     assert fake.calls == ["validate", "withdraw", "deposit", "undo_withdraw"]
     assert fake.undone == "CONF-W", "the undo was given the withdrawal's confirmation"
+
+
+async def test_doesnt_undo_the_withdrawal_when_the_transfer_is_cancelled_during_the_deposit(
+    env: WorkflowEnvironment,
+) -> None:
+    fake = FakeActivities(deposit_hangs=True)
+    async with worker(env, fake.all()) as w:
+        handle = await start(env, w, SMALL)
+        await wait_for("the deposit to start", lambda: "deposit" in fake.calls)
+        await handle.cancel()
+        with pytest.raises(WorkflowFailureError) as raised:
+            await handle.result()
+        assert isinstance(raised.value.cause, CancelledError)
+        assert (await handle.describe()).status == WorkflowExecutionStatus.CANCELED
+
+    # A cancellation isn't a deposit failure, so nothing is undone.
+    assert "undo_withdraw" not in fake.calls
 
 
 async def test_gives_the_withdrawal_and_the_deposit_the_same_idempotency_key(env: WorkflowEnvironment) -> None:

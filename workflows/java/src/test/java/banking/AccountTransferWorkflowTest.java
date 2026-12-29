@@ -1,8 +1,10 @@
 package banking;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertInstanceOf;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import banking.Transfers.BankConfirmation;
 import banking.Transfers.BankRequest;
@@ -16,6 +18,7 @@ import io.temporal.client.WorkflowFailedException;
 import io.temporal.client.WorkflowOptions;
 import io.temporal.client.WorkflowStub;
 import io.temporal.failure.ApplicationFailure;
+import io.temporal.failure.CanceledFailure;
 import io.temporal.testing.TestWorkflowEnvironment;
 import io.temporal.testing.WorkflowReplayer;
 import io.temporal.worker.Worker;
@@ -37,6 +40,7 @@ class AccountTransferWorkflowTest {
     static class FakeActivities implements TransferActivities {
         final List<String> calls = new CopyOnWriteArrayList<>();
         volatile boolean depositFails = false;
+        volatile boolean depositHangs = false;
         volatile String undone = null;
 
         @Override
@@ -53,6 +57,15 @@ class AccountTransferWorkflowTest {
         @Override
         public BankConfirmation deposit(BankRequest request) {
             calls.add("deposit");
+            // Waits until the test ends, or until the Activity is told to stop.
+            while (depositHangs) {
+                try {
+                    Thread.sleep(50);
+                } catch (InterruptedException e) {
+                    Thread.currentThread().interrupt();
+                    throw new RuntimeException(e);
+                }
+            }
             if (depositFails) {
                 throw ApplicationFailure.newNonRetryableFailure("Account is invalid", "BankRejected");
             }
@@ -101,6 +114,7 @@ class AccountTransferWorkflowTest {
 
     @AfterEach
     void tearDown() {
+        activities.depositHangs = false;
         env.close();
     }
 
@@ -166,6 +180,50 @@ class AccountTransferWorkflowTest {
         assertEquals("Account is invalid", failure.getOriginalMessage());
         assertEquals(List.of("validate", "withdraw", "deposit", "undoWithdraw"), activities.calls);
         assertEquals("CONF-W", activities.undone);
+    }
+
+    @Test
+    void doesntUndoTheWithdrawalWhenTheTransferIsCancelledDuringTheDeposit() throws Exception {
+        activities.depositHangs = true;
+        AccountTransferWorkflow workflow = newWorkflow(AccountTransferWorkflow.class);
+        WorkflowClient.start(workflow::transfer, SMALL);
+        long deadline = System.currentTimeMillis() + 10_000;
+        while (!activities.calls.contains("deposit") && System.currentTimeMillis() < deadline) {
+            Thread.sleep(20);
+        }
+        assertTrue(activities.calls.contains("deposit"), "the deposit should have started");
+
+        WorkflowStub stub = WorkflowStub.fromTyped(workflow);
+        stub.cancel();
+        var e = assertThrows(WorkflowFailedException.class, () -> stub.getResult(TransferResult.class));
+
+        assertInstanceOf(CanceledFailure.class, e.getCause());
+        var status = env.getWorkflowServiceStubs().blockingStub()
+                .describeWorkflowExecution(DescribeWorkflowExecutionRequest.newBuilder()
+                        .setNamespace(env.getNamespace())
+                        .setExecution(stub.getExecution())
+                        .build())
+                .getWorkflowExecutionInfo()
+                .getStatus();
+        assertEquals(WorkflowExecutionStatus.WORKFLOW_EXECUTION_STATUS_CANCELED, status);
+        // A cancellation isn't a deposit failure, so nothing is undone.
+        assertFalse(activities.calls.contains("undoWithdraw"));
+    }
+
+    /**
+     * A transfer stuck on the bug (the withdrawal is done, the Workflow is still Running) must
+     * replay with the fixed code, or "Deploy code fix" would break it.
+     */
+    @Test
+    void aTransferStuckOnTheBugReplaysWithTheFix() throws Exception {
+        AccountTransferWorkflowRecoverableFailure workflow = newWorkflow(AccountTransferWorkflowRecoverableFailure.class);
+        var execution = WorkflowClient.start(workflow::transfer, SMALL);
+        env.sleep(Duration.ofSeconds(30));
+        assertEquals(List.of("validate", "withdraw"), activities.calls);
+
+        var history = client.fetchHistory(execution.getWorkflowId());
+
+        WorkflowReplayer.replayWorkflowExecution(history, AccountTransferWorkflowRecoverableFailureFixedImpl.class);
     }
 
     /**

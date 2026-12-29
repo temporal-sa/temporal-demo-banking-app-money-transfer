@@ -15,7 +15,7 @@ import java.util.Map;
 public class BankClient {
     private static final ObjectMapper JSON = new ObjectMapper();
 
-    /** The bank refused the call. A 5xx is worth retrying; a 4xx will fail again. */
+    /** The bank refused the call. A 5xx, 408 or 429 is worth retrying; other 4xx will fail again. */
     public static class BankException extends RuntimeException {
         private final int status;
 
@@ -25,7 +25,7 @@ public class BankClient {
         }
 
         public boolean isRetryable() {
-            return status >= 500;
+            return status >= 500 || status == 408 || status == 429;
         }
     }
 
@@ -76,7 +76,11 @@ public class BankClient {
             if (response.statusCode() >= 400) {
                 throw new BankException(response.statusCode(), reply.path("detail").asText("The bank refused the " + operation));
             }
-            return reply.path("confirmation_id").asText();
+            String confirmationId = reply.path("confirmation_id").asText("");
+            if (confirmationId.isEmpty()) {
+                throw new BankException(502, "The bank's reply had no confirmation ID");
+            }
+            return confirmationId;
         } catch (IOException e) {
             throw new BankException(503, "The bank can't be reached: " + e.getMessage());
         } catch (InterruptedException e) {

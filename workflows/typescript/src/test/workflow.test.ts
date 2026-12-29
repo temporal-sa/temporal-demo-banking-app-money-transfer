@@ -3,8 +3,9 @@ import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { after, before, describe, it } from 'node:test';
+import { heartbeat, sleep } from '@temporalio/activity';
 import { WorkflowFailedError, type WorkflowHandle } from '@temporalio/client';
-import { ApplicationFailure } from '@temporalio/common';
+import { ApplicationFailure, CancelledFailure } from '@temporalio/common';
 import { temporal } from '@temporalio/proto';
 import { TestWorkflowEnvironment } from '@temporalio/testing';
 import { DefaultLogger, Runtime, Worker, type WorkflowBundlePath as WorkflowBundle } from '@temporalio/worker';
@@ -23,7 +24,7 @@ const HISTORIES = resolve(__dirname, '../../testdata/histories');
 Runtime.install({ logger: new DefaultLogger('ERROR') });
 
 /** Stands in for the Activities: records which ran, in order, and what they were given. */
-function fakeActivities(depositFails = false) {
+function fakeActivities(depositFails = false, depositHangs = false) {
   const fake = { calls: [] as string[], keys: [] as string[], undone: '' };
   const activities: Activities = {
     async validate() {
@@ -37,6 +38,11 @@ function fakeActivities(depositFails = false) {
     async deposit(request) {
       fake.calls.push('deposit');
       fake.keys.push(request.idempotencyKey);
+      // Heartbeats until the Activity is cancelled.
+      while (depositHangs) {
+        heartbeat();
+        await sleep(100);
+      }
       if (depositFails) throw ApplicationFailure.nonRetryable('Account is invalid', 'BankRejected');
       return { confirmationId: 'CONF-D' };
     },
@@ -162,6 +168,25 @@ describe('AccountTransferWorkflow', () => {
     assert.equal(failure.message, 'Account is invalid');
     assert.deepEqual(fake.calls, ['validate', 'withdraw', 'deposit', 'undoWithdraw']);
     assert.equal(fake.undone, 'CONF-W', "the undo was given the withdrawal's confirmation");
+  });
+
+  it("doesn't undo the withdrawal when the transfer is cancelled during the deposit", async () => {
+    const { fake, activities } = fakeActivities(false, true);
+    await withWorker(activities, async (taskQueue) => {
+      const handle = await start(taskQueue, small);
+      await waitFor('the deposit to start', () => fake.calls.includes('deposit'));
+      await handle.cancel();
+      const err = await handle.result().then(
+        () => assert.fail('the Workflow completed, want a cancellation'),
+        (e: unknown) => e,
+      );
+      assert.ok(err instanceof WorkflowFailedError, `want a WorkflowFailedError, got ${err}`);
+      assert.ok(err.cause instanceof CancelledFailure, `want a CancelledFailure, got ${err.cause}`);
+      assert.equal((await handle.describe()).status.name, 'CANCELLED');
+    });
+
+    // A cancellation isn't a deposit failure, so nothing is undone.
+    assert.ok(!fake.calls.includes('undoWithdraw'), `Activities ran ${fake.calls}`);
   });
 
   it('gives the withdrawal and the deposit the same idempotency key', async () => {

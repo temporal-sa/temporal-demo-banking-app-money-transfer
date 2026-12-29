@@ -33,6 +33,7 @@ type fakeActivities struct {
 	mu           sync.Mutex
 	calls        []string
 	depositFails bool
+	depositHangs bool // the deposit cancels the Workflow, then waits to be cancelled itself
 	undone       string
 	keys         []string // the idempotency keys the withdrawal and deposit were given
 }
@@ -62,9 +63,18 @@ func (f *fakeActivities) mock(env *testsuite.TestWorkflowEnvironment) {
 		f.keys = append(f.keys, r.IdempotencyKey)
 		return BankConfirmation{ConfirmationID: "CONF-W"}, nil
 	})
-	env.OnActivity(a.Deposit, mock.Anything, mock.Anything).Return(func(_ context.Context, r BankRequest) (BankConfirmation, error) {
+	env.OnActivity(a.Deposit, mock.Anything, mock.Anything).Return(func(ctx context.Context, r BankRequest) (BankConfirmation, error) {
 		f.record("deposit")
 		f.keys = append(f.keys, r.IdempotencyKey)
+		if f.depositHangs {
+			// Cancel the transfer while this Activity is running.
+			env.CancelWorkflow()
+			select {
+			case <-ctx.Done():
+			case <-time.After(5 * time.Second):
+			}
+			return BankConfirmation{}, ctx.Err()
+		}
 		if f.depositFails {
 			return BankConfirmation{}, temporal.NewNonRetryableApplicationError("Account is invalid", "BankRejected", nil)
 		}
@@ -191,6 +201,23 @@ func TestAFailedDepositUndoesTheWithdrawal(t *testing.T) {
 	}
 	if fake.undone != "CONF-W" {
 		t.Errorf("the undo was given %q, want the withdrawal's CONF-W", fake.undone)
+	}
+}
+
+func TestACancelDuringTheDepositDoesntUndoTheWithdrawal(t *testing.T) {
+	env, fake := newTransferEnv(t)
+	fake.depositHangs = true
+
+	env.ExecuteWorkflow(AccountTransferWorkflow, small)
+
+	err := env.GetWorkflowError()
+	var canceled *temporal.CanceledError
+	if !errors.As(err, &canceled) {
+		t.Fatalf("the transfer ended with %v, want a cancellation", err)
+	}
+	// A cancellation isn't a deposit failure, so nothing is undone.
+	if slices.Contains(fake.ran(), "undoWithdraw") {
+		t.Errorf("Activities ran %v, want no undoWithdraw", fake.ran())
 	}
 }
 

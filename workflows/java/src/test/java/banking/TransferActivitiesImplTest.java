@@ -19,6 +19,8 @@ import java.util.concurrent.atomic.AtomicReference;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 
 /** Runs the withdraw and deposit Activities against a stand-in for the bank. */
 class TransferActivitiesImplTest {
@@ -99,6 +101,25 @@ class TransferActivitiesImplTest {
 
         assertTrue(failure.isNonRetryable());
         assertEquals("Account is invalid", failure.getOriginalMessage());
+    }
+
+    @ParameterizedTest
+    @ValueSource(ints = {408, 429})
+    void aTimeoutOrRateLimitIsRetried(int code) {
+        status = code;
+        reply = "{\"detail\":\"Try again later\"}";
+
+        assertFalse(failureOf(() -> activities.withdraw(new BankRequest("ACC-001", 10, "key-1"))).isNonRetryable());
+    }
+
+    @Test
+    void aReplyWithoutAConfirmationIdIsRetried() {
+        reply = "{\"status\":\"ok\",\"confirmation_id\":\"\"}";
+
+        var failure = failureOf(() -> activities.deposit(new BankRequest("ACC-002", 10, "key-1")));
+
+        assertFalse(failure.isNonRetryable());
+        assertEquals("The bank's reply had no confirmation ID", failure.getOriginalMessage());
     }
 
     @Test
