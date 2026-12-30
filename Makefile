@@ -30,6 +30,11 @@ COMPOSE = BANKING_ENCRYPT=$(ENCRYPT) docker compose \
 	$(if $(ENCRYPT),--profile encrypt) \
 	--profile $(WORKER)
 
+# Only one Worker may poll the queue, so starting one stops the others, and the
+# codec server too when ENCRYPT is off.
+STOP_OTHERS = docker compose --profile "*" rm --stop --force \
+	$(addprefix worker-,$(filter-out $(WORKER),$(WORKERS))) $(if $(ENCRYPT),,codec-server)
+
 .DEFAULT_GOAL := help
 .PHONY: help demo ide dev worker reset test logs down
 
@@ -37,6 +42,7 @@ help: ## List the targets
 	@awk 'BEGIN {FS = ":.*## "} /^[a-z]+:.*## / {printf "  make %-7s %s\n", $$1, $$2}' $(MAKEFILE_LIST)
 
 demo: ## Build the images and start the whole stack in the background
+	$(STOP_OTHERS)
 	$(COMPOSE) up --build --detach --wait
 	@echo ""
 	@echo "  Worker:    $(WORKER)"
@@ -76,6 +82,7 @@ ide: ## Start everything but the Worker, and publish the callback port, to run t
 	@echo "  Stop it with: make down"
 
 dev: ## Start the stack plus a Vite dev server on :5173; the server and the app reload on save
+	$(STOP_OTHERS)
 	$(COMPOSE) --file docker-compose.yml --file docker-compose.dev.yml up --build --watch
 
 worker: ## Rebuild and restart the Worker alone, as after fixing the Bug in Workflow code by hand
