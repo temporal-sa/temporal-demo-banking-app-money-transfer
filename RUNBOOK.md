@@ -1,68 +1,64 @@
 # Runbook: Banking money transfer demo
 
-This runbook is for presenting the demo. The [README](README.md) explains what it is and how it's built.
+This runbook is for presenting the demo. To install and run it, see the [README](README.md). To host it for other people, see [DEPLOYING.md](DEPLOYING.md).
 
 ## What it shows
 
-A customer sends money between accounts in a phone banking app, and a Temporal Workflow moves it: validate, withdraw, deposit, notify. Each scenario breaks the transfer a different way, and the Workflow handles it without the app or a person stepping in.
+A customer sends money in a phone banking app, and a Temporal Workflow moves it in four steps: validate, withdraw, deposit, notify. Each scenario breaks the transfer in a different way, and the Workflow handles it without the app or a person stepping in.
 
-The demo makes five problems visible:
+The demo shows five problems:
 
-- **A bank API goes down partway through a transfer.** The withdrawal call fails four times and then recovers. The Workflow retries it on a backoff and the transfer finishes. Walkthrough section 2 shows it.
-- **The money left one account and can't reach the other.** The deposit is rejected for good, so the Workflow reverses the withdrawal. Section 3 shows it.
-- **Some transfers need a person to approve them before the money moves.** A transfer over $1,000 waits for a bank employee's approval, with a 30-second deadline. Section 4 shows it.
-- **A bug in the transfer code.** The transfer pauses where the bug is instead of failing, and finishes once the fix is deployed. Section 5 shows it, with a **Deploy code fix** button.
-- **The server running the transfer code crashes.** The transfer waits, and carries on from its last finished step when a Worker comes back. Section 8 shows it, in a crashable environment or locally.
+- **A bank API goes down in the middle of a transfer.** The withdrawal fails four times, then works. The Workflow retries it with growing waits, and the transfer finishes. Section 2 shows it.
+- **The money left one account and can't reach the other.** The bank rejects the deposit, so the Workflow puts the money back. Section 3 shows it.
+- **Some transfers need a person to approve them.** A transfer over $1,000 waits up to 30 seconds for a bank employee to approve it. Section 4 shows it.
+- **The transfer code has a bug.** The transfer pauses at the bug instead of failing, and finishes once you deploy the fix. Section 5 shows it.
+- **The Worker running the transfer code crashes.** The transfer waits, and carries on from its last finished step when a Worker comes back. Section 8 shows it.
 
-## Before you start
+## Pick where to run it
 
-- Install Docker with Compose, and `make`. The Temporal dev server and every service run in containers. To run without Docker, `scripts/start.sh` runs everything as local processes instead; it needs the [Temporal CLI](https://docs.temporal.io/cli), [Go](https://go.dev/dl/), [uv](https://docs.astral.sh/uv/) and [Node.js](https://nodejs.org/), and serves the app at http://localhost:5173.
-- Clone the repo. The first start builds the containers.
-- Locally, the demo uses ports 7233 and 8233 (Temporal), 8000 (the app and its API), plus 8081 with `ENCRYPT=1`.
-- To run against Temporal Cloud instead of the local dev server:
-  1. Copy `cloud.env.example` to `cloud.env` and set `TEMPORAL_ADDRESS`, `TEMPORAL_NAMESPACE`, and either `TEMPORAL_API_KEY` or `TEMPORAL_CERT_PATH` and `TEMPORAL_KEY_PATH`.
-  2. Add the Search Attribute `Step` (Keyword) to the Namespace. Every transfer except **Bug in Workflow** sets it, and stalls without it. The local dev server registers it at start; a Cloud Namespace doesn't have it until you add it.
-  3. Start with `make demo CLOUD_ENV=cloud.env`.
+| Where | Use it for | How to start |
+|---|---|---|
+| **Hosted, on Temporal Cloud** | Most presentations. Nothing to install | Open https://banking-app.tmprl-demo.cloud and sign in with Temporal SSO |
+| **Local, in the browser** | Encryption (section 7), or when you have no network | `make demo`, then open http://localhost:8000. See the README's [Quick Start](README.md#quick-start) |
+| **Local, with the Worker in your IDE** | Stepping through the code, or fixing the bug by hand for the SA demo certification | `make ide`, then start the Worker in your IDE. See [Walk through the code in your IDE](README.md#walk-through-the-code-in-your-ide) |
 
-### On tmprl-demo.cloud
+Every walkthrough section works in all three, except encryption, which needs a local run.
 
-The catalog runs this demo at https://banking-app.tmprl-demo.cloud on a Temporal Cloud Namespace, with the Go Worker on the default `MoneyTransfer` Task Queue. You sign in with Temporal SSO. It runs two parts built from this repository: the Go server (`docker/server.Dockerfile`), which serves the app and its API on port 8000 and the Worker's callbacks on internal port 8001, and the Go Worker (`docker/worker-go.Dockerfile`).
+### Hosted, on Temporal Cloud
 
-The public read-only Temporal UI is off, so on the shared demo **Temporal UI** and **Open execution** open Temporal Cloud and need access to the Namespace. In a crashable environment, they open that environment's own Temporal UI.
+The hosted demo runs the Go Worker on a Temporal Cloud Namespace. **Temporal UI** and **Open execution** open Temporal Cloud, so you need access to that Namespace to show the Event History.
 
-Each browser gets its own demo. Your scenario, transfers and **Bank operations** approvals are yours alone, and a new browser starts on **Happy Path**. Tabs and windows in one browser profile share a demo; a private window or another browser starts a new one. Other presenters can still see your transfers in the Temporal UI, because everyone shares the Namespace.
+Each browser gets its own demo: your scenario, transfers and approvals are yours alone. All tabs in one browser share a demo. A private window or another browser starts a new one. Other presenters can still see your transfers in the Temporal UI, because everyone shares the Namespace.
 
-Your demo lives in the server's memory. After 30 minutes without a request from your browser, or when the server restarts after a deploy, it's gone: the header still shows the last scenario, but the next transfer runs as **Happy Path**. Reload the page and pick the scenario again.
+Your demo lives in the server's memory. After 30 minutes with no activity, or after a deploy restarts the server, it's gone. The header still shows your last scenario, but the next transfer runs as **Happy Path**. Reload the page and pick the scenario again.
 
-The public demo has limits that a presenter can reach:
+The hosted demo has limits you can run into. When you do, a yellow **Transfer not sent** banner on the review screen says why, and keeps your accounts and amount so you can confirm again:
 
-- **Three transfers in progress per browser.** A fourth shows a yellow **Transfer not sent** banner on the review screen, "You already have 3 transfers in progress; wait for one to finish", and no Workflow starts. A transfer counts until its Workflow is over. A denied **Human-in-the-Loop** transfer frees its place at once. A **Bug in Workflow** transfer counts until the fix lets it finish or its 5-minute execution timeout closes it; terminating it in the Temporal UI doesn't free its place sooner. Before an audience, don't leave three **Bug in Workflow** transfers behind; if you have, open a private window, which the demo treats as a new browser.
-- **Five transfers in quick succession, then one a second.** Faster than that, the banner reads "Too many transfers at once". Wait a second and press **Confirm transfer** again.
-- **An amount from $0.01 to $1,000,000.** Outside that, the banner gives the range.
-- **300 transfers in progress across everyone.** Past it, the banner reads "The demo is busy with other people's transfers; try again shortly".
+- **Three transfers in progress per browser.** A transfer counts until its Workflow ends. A denied Human-in-the-Loop transfer frees its place at once. A Bug in Workflow transfer counts until the fix lets it finish, or until its 5-minute timeout. Before an audience, don't leave Bug in Workflow transfers open. If you have, open a private window.
+- **Five quick transfers, then one a second.** Wait a second and press **Confirm transfer** again.
+- **An amount from $0.01 to $1,000,000.**
+- **300 transfers in progress across everyone.** Try again shortly.
 
-The banner keeps you on the review screen with your accounts and amount, so you can confirm again once the reason has passed.
+For section 8, crashing the Worker, use a Demo Workspace: your own copy of the app, with its own Worker and its own Temporal dev server. On the demo's catalog page, press **Create crashable environment**, wait for **Running**, and press **Open environment**. There, **Temporal UI** opens the workspace's own Temporal UI. It deletes itself after an hour unless you press **Extend +1h**.
 
-To crash the Worker (section 8 of the walkthrough), press **Create crashable environment** on the demo's catalog page, wait for **Running**, and press **Open environment**. It's your own copy of the app with its own Worker and its own Temporal dev server, so **Temporal UI** there opens that environment's Temporal UI, not the shared Namespace. It deletes itself after an hour unless you press **Extend +1h**.
+### Local
 
-Turning on encryption (section 7) needs a local run. **Deploy code fix** (section 5) works wherever the Worker has it: the Java, Go, TypeScript, Python, .NET, Ruby, PHP and Rust Workers. tmprl-demo.cloud runs the Go Worker, so it has it once the catalog deploys this version.
+`make demo` runs the Python Worker. `make demo WORKER=go` runs the same Worker as the hosted demo. Stop it with `make down`.
 
-## Start it
+To use your own Temporal Cloud Namespace, see the README's [Temporal Cloud](README.md#temporal-cloud) section. The Namespace needs the `Step` Search Attribute first.
 
-From the repository root:
+### Check that it's working
 
-```bash
-make demo             # local dev server
-make demo ENCRYPT=1   # local, with payload encryption and a codec server
-```
+Open the app. A healthy start shows:
 
-`make demo` runs the Python Worker; `make demo WORKER=go` matches the Worker on tmprl-demo.cloud. It returns once every service is up and prints the URLs. Stop everything with `make down`.
+- the **Customer app** tab, with a phone on **My Accounts** and a total balance of $180,000.00
+- **Scenario: Happy Path** and **Temporal UI** buttons in the top-right corner
+- a **Behind the scenes** panel that reads "Start a transfer to see what happens behind the scenes"
+- the **Workflow code** panel
 
-Open http://localhost:8000. A healthy start shows the **Customer app** tab with a phone on **My Accounts** and a total balance of $180,000.00, **Scenario: Happy Path** and **Temporal UI** buttons in the top-right corner, a **Behind the scenes** panel that reads "Start a transfer to see what happens behind the scenes", and the **Workflow code** panel. The Temporal UI is at http://localhost:8233.
+**Temporal UI** opens the Namespace in the Temporal UI. After you confirm a transfer, **Open execution** at the bottom of **Behind the scenes** opens that transfer.
 
-**Temporal UI** in the top-right corner opens the Namespace in the Temporal UI. After you confirm a transfer, **Open execution** at the bottom of **Behind the scenes** opens that transfer's execution.
-
-To give a panel more room on screen, drag the divider between two panels. Double-click a divider to reset it. To put a panel away, press the button in its top-right corner; it folds to a narrow strip you can click to bring it back. The browser remembers the widths and folded panels.
+To give a panel more room, drag the divider between two panels. Double-click a divider to reset it. To put a panel away, press the button in its top-right corner. It folds to a narrow strip you can click to bring it back. The browser remembers your layout.
 
 ## The walkthrough
 
@@ -84,7 +80,7 @@ Leave **Presentation** on **Detailed** (the default) to see each step's result a
 ### 1. A transfer, step by step (Happy Path)
 
 1. Pick **Happy Path** and send a transfer.
-2. **Behind the scenes** lights up **Validate transfer**, **Withdraw funds**, **Deposit funds** and **Send notification** in turn, and the lines for the running step highlight in **Workflow code**. The phone ends on **Transfer complete**. It takes about ten seconds.
+2. **Behind the scenes** lights up **Validate transfer**, **Withdraw funds**, **Deposit funds** and **Send notification** in turn, and the lines for the running step highlight in **Workflow code**. The phone ends on **Transfer complete**. It takes a few seconds.
 3. Say: "The app started one Workflow. Each of these boxes is an Activity, a call to a bank service. Temporal records each step as it finishes, so if anything crashed now, the transfer would pick up after the last finished step instead of starting over."
 4. For proof, click **Open execution** and show the Event History: one scheduled, started and completed set per Activity.
 
@@ -135,9 +131,20 @@ Don't use this section to show compensation. If no one approves in 30 seconds, t
 
 **Deploy code fix** changes only your own browser's Worker: each browser's Bug in Workflow transfers run on that browser's own Task Queue, so other presenters on the same deployment keep their bug until they deploy. Your next Bug in Workflow transfer starts on Worker v1 again. A server setting caps how many browsers run this scenario at once (`BANKING_MAX_BUG_WORKERS`, default 10); past it, the review screen shows "Bug in Workflow is busy with other presenters' demos; try again shortly".
 
-How it works: the Worker process asks the server every 2 seconds which browsers' queues to run, and with which version (v1 has the bug, v2 has the fix). It runs one small Worker per queue, stops the old one before it starts the new one, and reports each start and stop for the **Workers** card. No Workflow code reads this state. In Java, see `BugWorkerManager.java`, `AccountTransferWorkflowRecoverableFailureImpl.java` (v1) and `AccountTransferWorkflowRecoverableFailureFixedImpl.java` (v2). In Go, see `workflows/go/transfer/bugworkers.go` and `bugworkflow.go`, which holds both versions. In TypeScript, see `workflows/typescript/src/bugWorkers.ts` and `bugWorkflow.ts`, which holds both versions; `bugWorkflowV1.ts` and `bugWorkflowV2.ts` register each one under the same Workflow Type. In Python, see `workflows/python/src/banking_workflows/bug_workers.py` and `bug_workflow.py`, which holds both versions as two classes registered under the same Workflow Type name. In .NET, see `workflows/dotnet/BugWorkerManager.cs` and `BugWorkflow.workflow.cs`, which holds both versions as two classes with the same Workflow Type. In Ruby, see `workflows/ruby/lib/banking/bug_worker_manager.rb` and `bug_workflow.rb`, which holds both versions as two classes with the same `workflow_name`. In PHP, RoadRunner fixes its Task Queues when it starts, so `workflows/php/bug_workers.php` runs as a RoadRunner service and `src/BugWorkerManager.php` starts one more RoadRunner process per queue through `src/RoadRunnerLauncher.php`. `src/BugWorkflow.php` holds both versions as two classes with the same Workflow Type. In Rust, see `workflows/rust/src/bug_workers.rs` and `bug_workflow.rs`, which holds both versions as two structs whose `#[run]` methods have the same Workflow Type name.
+**How Deploy code fix works.** Every 2 seconds, the Worker process asks the server which browsers' queues to run, and which version: v1 has the bug, v2 has the fix. It runs one small Worker per queue. On a change, it stops the old Worker before it starts the new one, and reports each start and stop for the **Workers** card. No Workflow code reads this state. Both versions register under the same Workflow Type.
 
-**To fix the code by hand instead** (locally): set `SIMULATE_BUG` to `false` in `workflows/java/src/main/java/banking/AccountTransferWorkflowRecoverableFailureImpl.java`, then run `make worker WORKER=java` from the repository root. In Go, set `simulateBug` to `false` in `workflows/go/transfer/bugworkflow.go` and run `make worker WORKER=go`. In TypeScript, set `simulateBug` to `false` in `workflows/typescript/src/bugWorkflow.ts` and run `make worker WORKER=typescript`. In Python, set `SIMULATE_BUG` to `False` in `workflows/python/src/banking_workflows/bug_workflow.py` and run `make worker WORKER=python`. In .NET, set `SimulateBug` to `false` in `workflows/dotnet/BugWorkflow.workflow.cs` and run `make worker WORKER=dotnet`. In Ruby, set `SIMULATE_BUG` to `false` in `workflows/ruby/lib/banking/bug_workflow.rb` and run `make worker WORKER=ruby`. In PHP, set `SIMULATE_BUG` to `false` in `workflows/php/src/BugWorkflow.php` and run `make worker WORKER=php`. In Rust, set `SIMULATE_BUG` to `false` in `workflows/rust/src/bug_workflow.rs` and run `make worker WORKER=rust`. If you started with `make ide`, restart the Worker in your IDE instead; see [Walk through the code in your IDE](README.md#walk-through-the-code-in-your-ide). The restarted Worker process starts v1, now without the bug, on your queue, and the transfer carries on at the next retry. Undo the edit afterwards with `git checkout` on that file.
+**To fix the code by hand instead** (local only): set the bug flag to `false` in the file below, then run `make worker WORKER=<language>` from the repository root. If you started with `make ide`, restart the Worker in your IDE instead. The restarted Worker starts v1, now without the bug, and the transfer carries on at the next retry. Undo the edit afterwards with `git checkout` on that file.
+
+| Language | Bug flag, in the v1 file | Starts and stops the per-browser Workers |
+|---|---|---|
+| Java | `SIMULATE_BUG` in `workflows/java/src/main/java/banking/AccountTransferWorkflowRecoverableFailureImpl.java`. v2 is `AccountTransferWorkflowRecoverableFailureFixedImpl.java` | `BugWorkerManager.java` |
+| Go | `simulateBug` in `workflows/go/transfer/bugworkflow.go`, which holds both versions | `workflows/go/transfer/bugworkers.go` |
+| TypeScript | `simulateBug` in `workflows/typescript/src/bugWorkflow.ts`, which holds both versions. `bugWorkflowV1.ts` and `bugWorkflowV2.ts` register each one | `workflows/typescript/src/bugWorkers.ts` |
+| Python | `SIMULATE_BUG` (`False`) in `workflows/python/src/banking_workflows/bug_workflow.py`, which holds both versions | `workflows/python/src/banking_workflows/bug_workers.py` |
+| .NET | `SimulateBug` in `workflows/dotnet/BugWorkflow.workflow.cs`, which holds both versions | `workflows/dotnet/BugWorkerManager.cs` |
+| Ruby | `SIMULATE_BUG` in `workflows/ruby/lib/banking/bug_workflow.rb`, which holds both versions | `workflows/ruby/lib/banking/bug_worker_manager.rb` |
+| PHP | `SIMULATE_BUG` in `workflows/php/src/BugWorkflow.php`, which holds both versions | `workflows/php/bug_workers.php` runs as a RoadRunner service. `src/BugWorkerManager.php` starts one more RoadRunner process per queue, because RoadRunner fixes its Task Queues when it starts |
+| Rust | `SIMULATE_BUG` in `workflows/rust/src/bug_workflow.rs`, which holds both versions | `workflows/rust/src/bug_workers.rs` |
 
 The fix only removes code that runs after the last step the transfer completed, so the history replays the same on the new code. A fix that changed earlier steps would need [versioning](https://docs.temporal.io/workflow-definition#workflow-versioning).
 
@@ -156,13 +163,13 @@ The `Step` Search Attribute has to exist on the Namespace. If it doesn't, every 
 3. On **Workflows**, select **Configure Codec Server** in the top-right corner and set the endpoint to `http://localhost:8081`. The payloads now show in clear text.
 4. Say: "The Worker encrypts everything before it leaves the process. Temporal stores and shows ciphertext. Your browser decrypts it through a codec server you run, so the plaintext never goes through Temporal."
 
-### 8. Crash the Worker mid-transfer (crashable environment, or local)
+### 8. Crash the Worker mid-transfer (Demo Workspace, or local)
 
-On tmprl-demo.cloud, run this in a crashable environment; see [On tmprl-demo.cloud](#on-tmprl-democloud). Keep its catalog page open next to the app. Locally, keep a terminal open at the repository root.
+On the hosted demo, run this in a Demo Workspace; see [Hosted, on Temporal Cloud](#hosted-on-temporal-cloud). Keep its catalog page open next to the app. Locally, keep a terminal open at the repository root.
 
 1. Pick **Happy Path** and send a transfer. Any scenario works; Happy Path is the clearest.
 2. As soon as **Validate transfer** turns green, take the Worker away:
-   - In a crashable environment, press **Scale down workers**. The catalog shows **Workers scaled to zero**.
+   - In a Demo Workspace, press **Scale down workers**. The catalog shows **Workers scaled to zero**.
    - Locally, run `docker compose kill worker-python`, or `worker-<language>` if you started another Worker.
 3. The steps that finished stay green, the next step waits, and the badge at the top of **Behind the scenes** still reads **Running**. The phone stays on "Processing transfer…", and the app keeps answering. If you took the Worker away while a step was cyan, that step stays cyan.
 4. Say: "The process running the transfer code is gone. The transfer hasn't failed, and nothing is retrying in a loop. Temporal knows which steps are done and is holding the next one until a Worker asks for it."
@@ -176,7 +183,7 @@ To show that the app doesn't need a Worker, use **Human-in-the-Loop**: take the 
 
 ## Show it in code
 
-Links to a path open the file as it is in this repository; links to github.com point at a fixed commit. Open a file locally with `code -g <path>:<line>`.
+Links open the file as it is in this repository. Open a file locally with `code -g <path>:<line>`. When a linked file changes, update its link, line numbers and snippet here together.
 
 The entries show the Python Worker. `AccountTransferWorkflow`, in `account_transfer_workflow.py`, runs five scenarios: the same code for each, and the fake bank decides whether a step fails. **Bug in Workflow** runs its own Workflow, in `bug_workflow.py`.
 
@@ -366,7 +373,7 @@ def set_step(step: str) -> None:
 
 **When to use it:** during the encryption section, or when someone asks whether Temporal sees their customers' data.
 
-**Where it is:** [`workflows/python/src/banking_workflows/worker.py` lines 42–49](workflows/python/src/banking_workflows/worker.py#L42-L49) (`code -g workflows/python/src/banking_workflows/worker.py:42`) and [`workflows/python/src/banking_workflows/codec.py` lines 29–39](https://github.com/temporal-sa/temporal-demo-banking-app-money-transfer/blob/4f38b74a1f168848761bdded762bff51cf6bf0d2/workflows/python/src/banking_workflows/codec.py#L29-L39)
+**Where it is:** [`workflows/python/src/banking_workflows/worker.py` lines 42–49](workflows/python/src/banking_workflows/worker.py#L42-L49) (`code -g workflows/python/src/banking_workflows/worker.py:42`) and [`workflows/python/src/banking_workflows/codec.py` lines 29–39](workflows/python/src/banking_workflows/codec.py#L29-L39) (`code -g workflows/python/src/banking_workflows/codec.py:29`)
 
 ```python
 def build_data_converter() -> temporalio.converter.DataConverter:
@@ -380,7 +387,7 @@ def build_data_converter() -> temporalio.converter.DataConverter:
 ```
 
 ```python
-async def encode(self, payloads: Iterable[Payload]) -> List[Payload]:
+async def encode(self, payloads: Iterable[Payload]) -> list[Payload]:
     return [
         Payload(
             metadata={
@@ -407,18 +414,7 @@ async def encode(self, payloads: Iterable[Payload]) -> List[Payload]:
 
 **When to use it:** when someone asks what this looks like in their language.
 
-**Where it is:** one transfer Workflow file per SDK, and the tabs under **Workflow code** show each file, without the package line, imports and doc comments. The Bug in Workflow files are listed under the Bug in Workflow section.
-
-| SDK | Workflow |
-|---|---|
-| Python | [`workflows/python/src/banking_workflows/account_transfer_workflow.py`](workflows/python/src/banking_workflows/account_transfer_workflow.py) |
-| Go | [`workflows/go/transfer/workflow.go`](workflows/go/transfer/workflow.go) |
-| TypeScript | [`workflows/typescript/src/workflows.ts`](workflows/typescript/src/workflows.ts) |
-| Java | [`workflows/java/src/main/java/banking/AccountTransferWorkflowImpl.java`](workflows/java/src/main/java/banking/AccountTransferWorkflowImpl.java) |
-| .NET | [`workflows/dotnet/AccountTransferWorkflow.workflow.cs`](workflows/dotnet/AccountTransferWorkflow.workflow.cs) |
-| Ruby | [`workflows/ruby/lib/banking/account_transfer_workflow.rb`](workflows/ruby/lib/banking/account_transfer_workflow.rb) |
-| PHP | [`workflows/php/src/AccountTransferWorkflow.php`](workflows/php/src/AccountTransferWorkflow.php) |
-| Rust | [`workflows/rust/src/workflow.rs`](workflows/rust/src/workflow.rs) |
+**Where it is:** the tabs under **Workflow code** show each language's transfer Workflow. The README's [Walk through the code in your IDE](README.md#walk-through-the-code-in-your-ide) lists the files.
 
 **What you need to understand:**
 
@@ -438,9 +434,9 @@ When someone asks what they'd change for their own system, these are the parts t
 - **The scenario picks the Workflow Type.** [`server/internal/httpapi/public.go` lines 65–78](server/internal/httpapi/public.go#L65-L78) maps each scenario to a Workflow Type. In every SDK, five scenarios run the same transfer Workflow and the fake bank makes the difference; Bug in Workflow has its own Workflow so the bug can be fixed during the demo. A real system has one transfer Workflow.
 - **The UI events.** [`workflows/python/src/banking_workflows/backend.py`](workflows/python/src/banking_workflows/backend.py): Activities post their progress to the server's internal port, by Workflow ID, so the screen can animate. The pending-approval list in **Bank operations** is kept the same way.
 - **The browser sessions.** [`server/internal/session/store.go`](server/internal/session/store.go): the server keeps each browser's scenario and transfers in memory, so presenters sharing a deployment don't collide, and forgets them after 30 idle minutes. A real app has its own users and stores transfers in a database.
-- **The limits.** The rate limits and the cap of three transfers in progress per browser protect a public demo's Temporal usage; the README's [Limits for public traffic](README.md#limits-for-public-traffic) lists them. A real bank sets its own.
-- **The progress sleeps.** The Python Workflow has none. The validate and notification Activities each wait a second, so the audience can follow along, and a real transfer wouldn't.
-- **The encryption key.** [`workflows/python/src/banking_workflows/codec.py` lines 16–18](https://github.com/temporal-sa/temporal-demo-banking-app-money-transfer/blob/4f38b74a1f168848761bdded762bff51cf6bf0d2/workflows/python/src/banking_workflows/codec.py#L16-L18).
+- **The limits.** The rate limits and the cap of three transfers in progress per browser protect a public demo's Temporal usage; [Limits for public traffic](DEPLOYING.md#limits-for-public-traffic) lists them. A real bank sets its own.
+- **The pauses.** The Workflow has none. The validate and notification Activities each wait a second, and the fake bank waits before it answers each withdraw, deposit or undo (`BankDelay` in `server/internal/config/config.go`), so the audience can follow along. A real transfer wouldn't wait.
+- **The encryption key.** [`workflows/python/src/banking_workflows/codec.py` lines 16–18](workflows/python/src/banking_workflows/codec.py#L16-L18) hard-codes it.
 
 ## Reset and tear down
 
@@ -460,15 +456,5 @@ When someone asks what they'd change for their own system, these are the parts t
 | **Approve** does nothing, or the card is already gone | The 30 seconds had passed, or someone pressed **Deny** | Send a new transfer |
 | The **Bug in Workflow** transfer doesn't resume after the fix | The Worker is still running the old code | With Docker, rebuild it: `make worker`. Otherwise restart the Worker process |
 | The header shows a scenario, but transfers run as **Happy Path** | The server forgot your browser's demo: 30 minutes passed without a request from it, or the server restarted after a deploy or `make reset` | Reload the page, and pick the scenario again |
-| **Confirm transfer** shows **Transfer not sent** | A limit for the public demo; the banner says which. Usually it's three transfers in progress: a **Human-in-the-Loop** transfer counts while it waits up to 30 seconds for approval, unless someone denies it sooner, and a **Bug in Workflow** transfer for up to 5 minutes | Wait, or open a private window. Locally, `make reset` clears it. See [On tmprl-demo.cloud](#on-tmprl-democloud) |
+| **Confirm transfer** shows **Transfer not sent** | A limit for the public demo; the banner says which. Usually it's three transfers in progress: a **Human-in-the-Loop** transfer counts while it waits up to 30 seconds for approval, unless someone denies it sooner, and a **Bug in Workflow** transfer for up to 5 minutes | Wait, or open a private window. Locally, `make reset` clears it. See [Hosted, on Temporal Cloud](#hosted-on-temporal-cloud) |
 | Payloads stay `binary/encrypted` after setting the codec endpoint | The codec server isn't running, or the browser blocked it | Start with `make demo ENCRYPT=1`, which runs it on port 8081, give it a few seconds, and check the browser console |
-
-## Keeping this runbook current
-
-The code links point at a fixed commit. When a linked file changes, update its link, line numbers, and snippet together. Before an event, list the linked files that have changed:
-
-```sh
-grep -oE 'blob/[0-9a-f]{40}/[^#)]+' RUNBOOK.md | sort -u | while IFS=/ read -r _ sha file; do
-  git diff --quiet "$sha" HEAD -- "$file" || echo "changed since ${sha:0:7}: $file"
-done
-```
