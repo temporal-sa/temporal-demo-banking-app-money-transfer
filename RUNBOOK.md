@@ -193,9 +193,9 @@ To show that the app doesn't need a Worker, use **Human-in-the-Loop**: take the 
 
 ## Show it in code
 
-Links open the file as it is in this repository. Open a file locally with `code -g <path>:<line>`. When a linked file changes, update its link, line numbers and snippet here together.
+Use this section when someone asks how a part of the demo works. Each entry covers one Temporal feature. It says when to bring it up, links to the lines of code, shows those lines, and explains them.
 
-The entries show the Python Worker. `AccountTransferWorkflow`, in `account_transfer_workflow.py`, runs five scenarios: the same code for each, and the fake bank decides whether a step fails. **Bug in Workflow** runs its own Workflow, in `bug_workflow.py`.
+The entries use the Python code. The tabs in the **Workflow code** panel show the same code in the other languages.
 
 ### Retry a flaky bank API without writing retry code
 

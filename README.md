@@ -201,7 +201,7 @@ make test    # Every test suite, in Docker
 
 For the Go Worker, `make test` skips the tests that start a Temporal dev server. Run those with `go test ./...` in `workflows/go`, with the `temporal` CLI on your `PATH`.
 
-The code panel's code lives in `frontend/src/data/workflowCode.ts`. It copies each Workflow file line for line, without the package line, imports and doc comments. Nothing generates it, so update it by hand whenever a Workflow file changes.
+The code panel's code lives in `frontend/src/data/workflowCode.ts`. It copies each Workflow file line for line, without the package line, imports and doc comments. Nothing generates it, so update it by hand whenever a Workflow file changes. The RUNBOOK's "Show it in code" section links to line numbers and quotes code, so update those too.
 
 In `make dev`, saving a file under `server/` rebuilds and restarts the server in a few seconds. That forgets every browser's session, and Vite reloads the app. Use the app on :5173. The copy on :8000 is the one built into the server. The Worker doesn't reload: restart the Python Worker with `docker compose restart worker-python`, and rebuild the others with `make worker WORKER=<language>`.
 
