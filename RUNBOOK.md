@@ -110,10 +110,10 @@ This scenario fails every transfer, whichever accounts you pick. The **Invalid T
 
 1. Pick **Human-in-the-Loop** and send a transfer. Keep the amount over $1,000; the form fills in $1,500. A smaller transfer skips approval.
 2. After **Validate transfer**, before any money moves, the phone shows **Awaiting approval** and **Behind the scenes** shows **Await approval** in yellow, under a **Waiting for approval** banner.
-3. Switch to the **Bank operations** tab. The transfer appears as a card marked **Waiting for approval** within a couple of seconds. Press **Approve** within 30 seconds.
-4. Switch back to **Customer app**. The deposit and notification run, and the phone ends on **Transfer complete**.
-
-   To stay on **Customer app**, press **Approve**, next to **Deny**, in the **Waiting for approval** banner in **Behind the scenes** instead of steps 3 and 4. It sends the same Signal.
+3. Within 30 seconds, approve or deny it in one of two ways. Both send the same Signal.
+   - **In the demo itself:** press **Approve** or **Deny** in the **Waiting for approval** banner in **Behind the scenes**. You stay on **Customer app**, so this is the quickest.
+   - **As the bank employee:** switch to the **Bank operations** tab. The transfer appears as a card marked **Waiting for approval** within a couple of seconds. Press **Approve** or **Deny**, then switch back to **Customer app**. This shows the back office as a separate app.
+4. After **Approve**, the deposit and notification run, and the phone ends on **Transfer complete**.
 5. Say: "The Workflow has been waiting for a Signal from the bank's back office. It isn't holding a thread or polling a database. When the employee approves, Temporal delivers the Signal and the transfer carries on. It can wait like that for 30 seconds or 30 days."
 6. For proof, open the execution and find the `WorkflowExecutionSignaled` event for `approveTransfer`.
 
