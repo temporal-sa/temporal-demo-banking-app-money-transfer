@@ -39,7 +39,7 @@ The hosted demo has limits you can run into. When you do, a yellow **Transfer no
 - **An amount from $0.01 to $1,000,000.**
 - **300 transfers in progress across everyone.** Try again shortly.
 
-For section 8, crashing the Worker, use a Demo Workspace: your own copy of the app, with its own Worker and its own Temporal dev server. On the demo's catalog page, press **Create crashable environment**, wait for **Running**, and press **Open environment**. There, **Temporal UI** opens the workspace's own Temporal UI. It deletes itself after an hour unless you press **Extend +1h**.
+Section 8, crashing the Worker, needs your own private copy of the demo, because everyone shares the hosted demo's Worker. Section 8 explains how to start one.
 
 ### Local
 
@@ -163,13 +163,23 @@ The `Step` Search Attribute has to exist on the Namespace. If it doesn't, every 
 3. On **Workflows**, select **Configure Codec Server** in the top-right corner and set the endpoint to `http://localhost:8081`. The payloads now show in clear text.
 4. Say: "The Worker encrypts everything before it leaves the process. Temporal stores and shows ciphertext. Your browser decrypts it through a codec server you run, so the plaintext never goes through Temporal."
 
-### 8. Crash the Worker mid-transfer (Demo Workspace, or local)
+### 8. Crash the Worker mid-transfer
 
-On the hosted demo, run this in a Demo Workspace; see [Hosted, on Temporal Cloud](#hosted-on-temporal-cloud). Keep its catalog page open next to the app. Locally, keep a terminal open at the repository root.
+In this section you stop the Worker in the middle of a transfer, and the transfer waits for it to come back.
+
+**On the hosted demo**, you can't stop the shared Worker, because everyone's transfers run on it. Instead, start your own private copy of the demo, with a Worker only you use:
+
+1. Open the Banking demo's page in the tmprl-demo.cloud catalog.
+2. Press **Create crashable environment**, wait until it shows **Running**, and press **Open environment**. Your copy of the app opens.
+3. Run the steps below in your copy. Keep the catalog page open next to it: its **Scale down workers**, **Scale up workers** and **Crash workers** buttons control your copy's Worker.
+
+Your copy runs on its own Temporal dev server, not Temporal Cloud, so **Temporal UI** there opens that server's UI. Field Kit calls this copy a Demo Workspace. It deletes itself after an hour unless you press **Extend +1h** on the catalog page.
+
+**Locally**, keep a terminal open at the repository root. You stop the Worker container instead.
 
 1. Pick **Happy Path** and send a transfer. Any scenario works; Happy Path is the clearest.
 2. As soon as **Validate transfer** turns green, take the Worker away:
-   - In a Demo Workspace, press **Scale down workers**. The catalog shows **Workers scaled to zero**.
+   - On the hosted demo, press **Scale down workers** on the catalog page. The catalog shows **Workers scaled to zero**.
    - Locally, run `docker compose kill worker-python`, or `worker-<language>` if you started another Worker.
 3. The steps that finished stay green, the next step waits, and the badge at the top of **Behind the scenes** still reads **Running**. The phone stays on "Processing transfer…", and the app keeps answering. If you took the Worker away while a step was cyan, that step stays cyan.
 4. Say: "The process running the transfer code is gone. The transfer hasn't failed, and nothing is retrying in a loop. Temporal knows which steps are done and is holding the next one until a Worker asks for it."
