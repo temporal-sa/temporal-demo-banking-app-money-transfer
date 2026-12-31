@@ -178,8 +178,9 @@ Here are the steps to start the Worker from your IDE.
 **Zed**
 
 1. Open the `temporal-demo-banking-app-money-transfer` folder in Zed.
-2. For Java, install the **Java** extension. For Ruby, install the **Ruby** extension. Go, Python, TypeScript, Rust and PHP need nothing. Zed has no documented debugger for .NET: use Rider or VS Code for it.
+2. For Java, install the **Java** extension and uninstall **Java with Eclipse JDTLS** if you have it: with both, the debugger doesn't load. Then quit and reopen Zed. For Ruby, install the **Ruby** extension. Go, Python, TypeScript, Rust and PHP need nothing. Zed has no documented debugger for .NET: use Rider or VS Code for it.
 3. For Python, check that the toolchain in the status bar is the one in `.venv`. If it isn't, click it and choose `.venv`.
+   For Java, open `workflows/java/src/main/java/banking/BankingWorker.java` and wait until the status bar stops showing the project import. The debugger can't start the Worker before that.
 4. In the `temporal-demo-banking-app-money-transfer` folder, create `.zed/debug.json` with this content:
 
    ```json
