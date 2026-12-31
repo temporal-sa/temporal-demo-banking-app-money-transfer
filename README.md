@@ -78,7 +78,7 @@ Docker runs Temporal, the app and the fake bank. Your IDE runs the Worker, so yo
 
    | Language | Install | Then run |
    |---|---|---|
-   | Java | JDK 27 and Gradle 9.9 or later | Nothing |
+   | Java | JDK 25 and Gradle 9.9 or later | Nothing |
    | Go | Go 1.27 | Nothing |
    | Python | [uv](https://docs.astral.sh/uv/) | `uv sync --all-packages` |
    | TypeScript | Node 26 | `cd workflows/typescript && npm install && npm run build` |
@@ -180,13 +180,13 @@ Here are the steps to start the Worker from your IDE.
 1. Open the `temporal-demo-banking-app-money-transfer` folder in Zed.
 2. For Java, install the **Java** extension and uninstall **Java with Eclipse JDTLS** if you have it: with both, the debugger doesn't load. Then quit and reopen Zed. For Ruby, install the **Ruby** extension. Go, Python, TypeScript, Rust and PHP need nothing. Zed has no documented debugger for .NET: use Rider or VS Code for it.
 3. For Python, check that the toolchain in the status bar is the one in `.venv`. If it isn't, click it and choose `.venv`.
-   For Java, point Zed at JDK 27, because Zed's Java language server won't start on a JDK older than 25. Open Zed's settings (Cmd+, on macOS) and add this, with the path to your JDK 27. On macOS, `/usr/libexec/java_home -v 27` prints it:
+   For Java, point Zed at your JDK 25, because Zed's Java language server won't start on an older JDK. Open Zed's settings (Cmd+, on macOS) and add this, with the path to your JDK 25. On macOS, `/usr/libexec/java_home -v 25` prints it:
 
    ```json
    "lsp": {
      "jdtls": {
        "settings": {
-         "java_home": "/Library/Java/JavaVirtualMachines/temurin-27.jdk/Contents/Home"
+         "java_home": "/Library/Java/JavaVirtualMachines/temurin-25.jdk/Contents/Home"
        }
      }
    }
@@ -273,7 +273,9 @@ Send another transfer from the app, as in step 4:
 
 Temporal's timeouts keep running while you're paused:
 
-- **In Workflow code**, Temporal gives each Workflow Task 10 seconds. If you stay paused longer, Temporal hands the task out again. When you continue, the Worker replays the Workflow from its history and stops at your breakpoint again. The transfer still finishes.
+- **In Workflow code**, `make ide` gives each Workflow Task 2 minutes, the most Temporal allows (normally it's 10 seconds). If you stay paused longer, Temporal hands the task out again, and the Worker logs errors such as `UnableToAcquireLockException` and `Workflow task not found`. Continue, and the transfer still finishes.
+- **Use Continue, not Step Over, on an Activity call in Workflow code.** Step Over waits for the Activity to finish, then stops on the next line in a later Workflow Task, sometimes without your IDE bringing it to the front. Left paused there, the transfer stalls and then times out.
+- **After a timeout, the Worker replays the Workflow from the start**, so it stops again at breakpoints on steps the transfer already finished. Press Continue to get past them.
 - **In an Activity**, each attempt has 5 seconds. If you stay paused longer, Temporal starts another attempt, and **Behind the scenes** shows it. Continue, and the transfer finishes.
 - **Human-in-the-Loop** waits 30 seconds for an approval, and that wait keeps counting while you're paused.
 

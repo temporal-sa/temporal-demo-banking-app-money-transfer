@@ -36,6 +36,7 @@ func (c *Client) StartWorkflow(ctx context.Context, req httpapi.StartRequest) (s
 		ID:                       req.WorkflowID,
 		TaskQueue:                req.TaskQueue,
 		WorkflowExecutionTimeout: req.ExecutionTimeout,
+		WorkflowTaskTimeout:      req.TaskTimeout,
 	}, req.WorkflowType, req.Input)
 	if err != nil {
 		return "", err

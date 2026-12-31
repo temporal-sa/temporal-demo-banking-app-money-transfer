@@ -212,6 +212,7 @@ func (s *Server) createTransfer(w http.ResponseWriter, r *http.Request, sess *se
 		WorkflowType:     t.WorkflowType,
 		TaskQueue:        taskQueue,
 		ExecutionTimeout: s.Config.WorkflowExecutionTimeout,
+		TaskTimeout:      s.Config.WorkflowTaskTimeout,
 		Input:            TransferInput{Amount: t.Amount, FromAccount: t.FromAccount, ToAccount: t.ToAccount},
 	})
 	if err != nil {

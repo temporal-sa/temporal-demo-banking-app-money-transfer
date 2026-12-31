@@ -36,6 +36,11 @@ type Config struct {
 	// so a stuck Bug in Workflow transfer doesn't stay Running forever
 	// (BANKING_WORKFLOW_EXECUTION_TIMEOUT, a Go duration, default 5m).
 	WorkflowExecutionTimeout time.Duration
+	// WorkflowTaskTimeout is how long a Worker may take on one Workflow Task
+	// before Temporal hands it out again (BANKING_WORKFLOW_TASK_TIMEOUT, a Go
+	// duration, at most 2m; default 0, which keeps Temporal's 10s). make ide sets
+	// 2m, so you can pause at a breakpoint in Workflow code.
+	WorkflowTaskTimeout time.Duration
 
 	// TemporalUIURL is the Temporal UI the app links to (TEMPORAL_UI_URL; else
 	// Temporal Cloud's UI for a tmprl.cloud address, else the local dev server's).
@@ -161,6 +166,9 @@ func Load(getenv func(string) string) (Config, error) {
 	}
 	var err error
 	if cfg.WorkflowExecutionTimeout, err = duration("BANKING_WORKFLOW_EXECUTION_TIMEOUT", 5*time.Minute); err != nil {
+		return Config{}, err
+	}
+	if cfg.WorkflowTaskTimeout, err = duration("BANKING_WORKFLOW_TASK_TIMEOUT", 0); err != nil {
 		return Config{}, err
 	}
 	if cfg.StreamIdleTimeout, err = duration("BANKING_STREAM_IDLE_TIMEOUT", 5*time.Minute); err != nil {

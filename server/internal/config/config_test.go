@@ -58,6 +58,15 @@ func TestACloudAddressWithoutAUIURLLinksToTheCloudUI(t *testing.T) {
 	}
 }
 
+func TestTheWorkflowTaskTimeoutDefaultsToTemporalsAndIsConfigurable(t *testing.T) {
+	if cfg := load(t, nil); cfg.WorkflowTaskTimeout != 0 {
+		t.Errorf("default task timeout %s", cfg.WorkflowTaskTimeout)
+	}
+	if cfg := load(t, map[string]string{"BANKING_WORKFLOW_TASK_TIMEOUT": "2m"}); cfg.WorkflowTaskTimeout != 2*time.Minute {
+		t.Errorf("task timeout %s", cfg.WorkflowTaskTimeout)
+	}
+}
+
 func TestTheExecutionTimeoutIsConfigurable(t *testing.T) {
 	if cfg := load(t, map[string]string{"BANKING_WORKFLOW_EXECUTION_TIMEOUT": "45s"}); cfg.WorkflowExecutionTimeout != 45*time.Second {
 		t.Errorf("timeout %s", cfg.WorkflowExecutionTimeout)

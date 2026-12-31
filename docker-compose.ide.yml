@@ -2,8 +2,13 @@
 # Docker, and you run the Worker from your IDE. The Worker sends its step
 # updates and reaches the fake bank on the server's callback port, 8001, so this
 # publishes it, on 127.0.0.1 only: nothing outside this machine can reach it.
+# It also gives each Workflow Task 2 minutes, the most Temporal allows, so you
+# can pause at a breakpoint in Workflow code without Temporal handing the task
+# out again after the usual 10 seconds.
 
 services:
   backend:
+    environment:
+      - BANKING_WORKFLOW_TASK_TIMEOUT=2m
     ports:
       - "127.0.0.1:8001:8001"

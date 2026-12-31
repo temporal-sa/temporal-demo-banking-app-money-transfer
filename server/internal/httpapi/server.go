@@ -31,6 +31,7 @@ type StartRequest struct {
 	WorkflowType     string
 	TaskQueue        string
 	ExecutionTimeout time.Duration
+	TaskTimeout      time.Duration
 	Input            TransferInput
 }
 

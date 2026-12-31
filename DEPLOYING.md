@@ -91,6 +91,7 @@ Leave it unset on your own machine. A `curl` from your machine arrives from the 
 |---|---|---|
 | `BANKING_PUBLIC_ADDR` | `:8000` | Address for browsers |
 | `BANKING_INTERNAL_ADDR` | `:8001` | Address for Workers |
+| `BANKING_WORKFLOW_TASK_TIMEOUT` | Temporal's, 10 seconds | How long a Worker may take on one Workflow Task. `make ide` sets `2m` so you can pause at a breakpoint. Leave it unset on a public deployment |
 | `BANKING_STREAM_IDLE_TIMEOUT` | `5m` | Closes an event stream with no events for this long |
 | `TEMPORAL_UI_URL` | `https://cloud.temporal.io` for a `tmprl.cloud` address | Where the app's **Temporal UI** links go. Set it to send visitors to a different UI |
 | `TEMPORAL_UI_NAMESPACE` | `TEMPORAL_NAMESPACE` | The Namespace name in those links, if that UI names it differently |
