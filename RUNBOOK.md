@@ -244,7 +244,7 @@ if SIMULATE_BUG:
 
 **Docs:** [Python: Raise exceptions from Workflows](https://docs.temporal.io/develop/python/best-practices/error-handling#raise-exceptions-from-workflows)
 
-**To fix the code by hand instead** (local only, and what the SA demo certification asks for): set the bug flag to `false` in the file below, then run `make worker WORKER=<language>` from the repository root. If you started with `make ide`, restart the Worker in your IDE instead. For TypeScript, run `npm run build` in `workflows/typescript` first, because the Worker runs the Workflow code from the built bundle. The restarted Worker starts v1, now without the bug, and the transfer carries on at the next retry. Undo the edit afterwards with `git checkout` on that file.
+**To fix the code by hand instead** (local only, and what the SA demo certification asks for): set the bug flag to `false` in the file below, then run `make worker WORKER=<language>` in the `temporal-demo-banking-app-money-transfer` folder. If you started with `make ide`, restart the Worker in your IDE instead. For TypeScript, run `npm run build` in `workflows/typescript` first, because the Worker runs the Workflow code from the built bundle. The restarted Worker starts v1, now without the bug, and the transfer carries on at the next retry. Undo the edit afterwards with `git checkout` on that file.
 
 | Language | Bug flag, and the file it's in |
 |---|---|
@@ -319,7 +319,7 @@ In this section you stop the Worker in the middle of a transfer, and the transfe
 
 Your copy runs on its own Temporal dev server, not Temporal Cloud, so **Temporal UI** there opens that server's UI. Field Kit calls this copy a Demo Workspace. It deletes itself after an hour unless you press **Extend +1h** on the catalog page.
 
-**Locally**, keep a terminal open at the repository root. You stop the Worker container instead. With the Worker in your IDE, you stop and restart it in your IDE.
+**Locally**, keep a terminal open in the `temporal-demo-banking-app-money-transfer` folder. You stop the Worker container instead. With the Worker in your IDE, you stop and restart it in your IDE.
 
 1. Pick **Happy Path** and send a transfer. Any scenario works; Happy Path is the clearest.
 2. As soon as **Validate transfer** turns green, take the Worker away:

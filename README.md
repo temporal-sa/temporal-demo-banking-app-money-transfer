@@ -16,6 +16,13 @@ To present the demo in any of these, follow [RUNBOOK.md](RUNBOOK.md). It walks t
 
 You need Docker with Compose, and `make`. Everything else runs in containers, including the Temporal dev server.
 
+Clone the repository and go into its folder. Run every command below from this folder.
+
+```bash
+git clone https://github.com/temporal-sa/temporal-demo-banking-app-money-transfer.git
+cd temporal-demo-banking-app-money-transfer
+```
+
 ```bash
 make demo                                  # Local Temporal dev server
 make demo ENCRYPT=1                        # Local, with payload encryption
@@ -44,13 +51,24 @@ Only one Worker runs at a time. `make demo` stops any Worker container from an e
 
 Run the Worker from your IDE to step through the Workflow and Activity code with a debugger, or to fix the Bug in Workflow code by hand for the SA demo certification. Docker runs Temporal, the app and the fake bank. Your IDE runs the Worker.
 
-### 1. Install your language's toolchain and open its folder
+### 1. Get the code and install your toolchain
+
+Clone the repository and go into its folder:
+
+```bash
+git clone https://github.com/temporal-sa/temporal-demo-banking-app-money-transfer.git
+cd temporal-demo-banking-app-money-transfer
+```
+
+Every path in these steps starts from this `temporal-demo-banking-app-money-transfer` folder.
+
+Then install the toolchain for your language, and open the folder the table names in your IDE:
 
 | Language | Install | Open this folder in your IDE |
 |---|---|---|
 | Java | JDK 27 and Gradle 9.9 or later. If your JDK is older, Gradle downloads JDK 27 for the build | `workflows/java`, as a Gradle project |
 | Go | Go 1.27 | `workflows/go` |
-| Python | [uv](https://docs.astral.sh/uv/). Then run `uv sync --all-packages` at the repository root. uv installs Python 3.15 | The repository root, with the interpreter in `.venv` |
+| Python | [uv](https://docs.astral.sh/uv/). Then run `uv sync --all-packages` in the `temporal-demo-banking-app-money-transfer` folder. uv installs Python 3.15 | The `temporal-demo-banking-app-money-transfer` folder, with the interpreter in `.venv` |
 | TypeScript | Node 26. Then run `npm install` in `workflows/typescript` | `workflows/typescript` |
 | .NET | .NET 11 | `workflows/dotnet` |
 | Ruby | Ruby 4.0 with Bundler. Then run `bundle install` in `workflows/ruby` | `workflows/ruby` |
@@ -59,7 +77,7 @@ Run the Worker from your IDE to step through the Workflow and Activity code with
 
 ### 2. Start everything except the Worker
 
-From the repository root, with your language in place of `java`:
+In a terminal, in the `temporal-demo-banking-app-money-transfer` folder from step 1, run this with your language in place of `java`:
 
 ```bash
 make ide WORKER=java
@@ -96,7 +114,7 @@ If you ran `make ide ENCRYPT=1`, also set `BANKING_ENCRYPT=1`. If you ran it wit
 | Ruby | `workflows/ruby/worker.rb` | right-click the file and choose **Debug 'worker'** |
 | Rust | `workflows/rust/src/main.rs` | `async fn main()` |
 
-**In VS Code**, open the repository root, and put this in `.vscode/launch.json`. Install your language's debugger extension, choose your Worker in **Run and Debug**, and press F5:
+**In VS Code**, open the `temporal-demo-banking-app-money-transfer` folder, and put this in `.vscode/launch.json`. Install your language's debugger extension, choose your Worker in **Run and Debug**, and press F5:
 
 ```json
 {
@@ -182,7 +200,7 @@ Clear your breakpoints, or every transfer stops at them. Then follow [RUNBOOK.md
 
 ### 7. Stop
 
-Stop the Worker in your IDE, then run `make down` from the repository root.
+Stop the Worker in your IDE, then run `make down` in the `temporal-demo-banking-app-money-transfer` folder.
 
 ## The six scenarios
 
@@ -368,7 +386,7 @@ uv run --package banking-demo-workflows python -m banking_workflows.codec_server
 
 `go run .` builds the server without the app inside. It answers the API, and Vite serves the app.
 
-`./scripts/start.sh --worker <language>` picks the Worker. Without Docker, it needs that language's toolchain, which step 1 of [Run the Worker in your IDE](#1-install-your-languages-toolchain-and-open-its-folder) lists.
+`./scripts/start.sh --worker <language>` picks the Worker. Without Docker, it needs that language's toolchain, which step 1 of [Run the Worker in your IDE](#1-get-the-code-and-install-your-toolchain) lists.
 
 ## How the Workflow code was written
 
