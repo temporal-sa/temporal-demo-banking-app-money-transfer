@@ -1,6 +1,6 @@
 # Runbook: Banking money transfer demo
 
-This runbook is for presenting the demo. To install and run it, see the [README](README.md). To host it for other people, see [DEPLOYING.md](DEPLOYING.md).
+This runbook is for presenting the demo: where to run it, how to start it, and what to show. For how the code is built and tested, see the [README](README.md). To host it for other people, see [DEPLOYING.md](DEPLOYING.md).
 
 ## What it shows
 
@@ -18,13 +18,15 @@ The demo shows five problems:
 
 | Where | Use it for | How to start |
 |---|---|---|
-| **Hosted, on Temporal Cloud** | Most presentations. Nothing to install | Open https://banking-app.tmprl-demo.cloud and sign in with Temporal SSO |
-| **Local, in the browser** | Encryption (section 7), or when you have no network | `make demo`, then open http://localhost:8000. See the README's [Quick Start](README.md#quick-start) |
-| **Local, with the Worker in your IDE** | Stepping through the code, or fixing the bug by hand for the SA demo certification | `make ide`, then start the Worker in your IDE. See [Walk through the code in your IDE](README.md#walk-through-the-code-in-your-ide) |
+| **Hosted, on Temporal Cloud** | Most presentations. Nothing to install | [Hosted, on Temporal Cloud](#hosted-on-temporal-cloud) |
+| **Local, in the browser** | Encryption (section 7), or when you have no network | [Local, in the browser](#local-in-the-browser) |
+| **Local, with the Worker in your IDE** | Stepping through the code, or fixing the bug by hand for the SA demo certification | [Local, with the Worker in your IDE](#local-with-the-worker-in-your-ide) |
 
 Every walkthrough section works in all three, except encryption, which needs a local run.
 
 ### Hosted, on Temporal Cloud
+
+Open https://banking-app.tmprl-demo.cloud and sign in with Temporal SSO.
 
 The hosted demo runs the Go Worker on a Temporal Cloud Namespace. **Temporal UI** and **Open execution** open Temporal Cloud, so you need access to that Namespace to show the Event History.
 
@@ -41,11 +43,27 @@ The hosted demo has limits you can run into. When you do, a yellow **Transfer no
 
 Section 8, crashing the Worker, needs your own private copy of the demo, because everyone shares the hosted demo's Worker. Section 8 explains how to start one.
 
-### Local
+### Local, in the browser
 
-`make demo` runs the Python Worker. `make demo WORKER=go` runs the same Worker as the hosted demo. Stop it with `make down`.
+You need Docker. From the repository root:
 
-To use your own Temporal Cloud Namespace, see the README's [Temporal Cloud](README.md#temporal-cloud) section. The Namespace needs the `Step` Search Attribute first.
+1. Run `make demo`. It runs the Python Worker. `make demo WORKER=go` runs the same Worker as the hosted demo. Add `ENCRYPT=1` for section 7.
+2. Open http://localhost:8000.
+3. When you're done, run `make down`.
+
+The README's [Quick Start](README.md#quick-start) lists every Worker name and option. To use your own Temporal Cloud Namespace, see the README's [Temporal Cloud](README.md#temporal-cloud) section. The Namespace needs the `Step` Search Attribute first.
+
+### Local, with the Worker in your IDE
+
+You need Docker and the toolchain for your language. From the repository root:
+
+1. Run `make ide WORKER=<language>`, for example `make ide WORKER=java`. It starts Temporal, the app and the fake bank, with no Worker container.
+2. In your IDE, set the environment variable `BANKING_BACKEND_URL=http://127.0.0.1:8001`, and set `BANKING_ENCRYPT=1` too if you ran `make ide ENCRYPT=1`.
+3. Start the Worker in your IDE. For example, for Java run the main class `banking.BankingWorker` in `workflows/java`, and for Python run the module `banking_workflows.worker`.
+4. Open http://localhost:8000. Set breakpoints in the Workflow or Activity code and start a transfer.
+5. When you're done, stop the Worker in your IDE and run `make down`.
+
+The README's [Walk through the code in your IDE](README.md#walk-through-the-code-in-your-ide) lists the files, the Worker to start for each language, and the settings for Temporal Cloud and mTLS.
 
 ### Check that it's working
 
