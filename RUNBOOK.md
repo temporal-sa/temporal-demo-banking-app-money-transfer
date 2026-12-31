@@ -20,7 +20,7 @@ The demo shows five problems:
 |---|---|---|
 | **Hosted, on Temporal Cloud** | Most presentations. Nothing to install | Open https://banking-app.tmprl-demo.cloud and sign in with Temporal SSO. Then read [Hosted, on Temporal Cloud](#hosted-on-temporal-cloud) below |
 | **Local, in the browser** | Encryption (section 7), or when you have no network | Follow the README's [Quick Start](README.md#quick-start), then open http://localhost:8000. `make demo` runs the Python Worker; `make demo WORKER=go` runs the same Worker as the hosted demo. For section 7, start it with `make demo ENCRYPT=1` |
-| **Local, with the Worker in your IDE** | Stepping through the code, or fixing the bug by hand for the SA demo certification | Follow the README's [Run the Worker in your IDE](README.md#run-the-worker-in-your-ide), steps 1 to 4, then open http://localhost:8000. Clear your breakpoints before you present |
+| **Local, with the Worker in your IDE** | Stepping through the code, or fixing the bug by hand for the SA demo certification | Follow the README's [Run the Worker in your IDE](README.md#run-the-worker-in-your-ide), steps 1 to 4, then open http://localhost:8000. Each walkthrough section says which breakpoint to set; clear the rest |
 
 Every walkthrough section works in all three, with two differences. Encryption (section 7) needs a local run. Crashing the Worker (section 8) on the hosted demo needs your own private copy, which section 8 explains.
 
@@ -77,6 +77,8 @@ Each section ends with **Show the code**: where the code is, the lines to show, 
 3. Say: "The app started one Workflow. Each of these boxes is an Activity, a call to another service. Temporal records each step as it finishes, so if anything crashed now, the transfer would pick up after the last finished step instead of starting over."
 4. For proof, click **Open execution** at the bottom of **Behind the scenes** and show the Event History: one scheduled, started and completed event per Activity.
 
+**With the Worker in your IDE:** set the two breakpoints in [README step 5](README.md#5-set-breakpoints-and-step-through-a-transfer), on the withdrawal call in the Workflow and inside the `withdraw` Activity, and step through as it describes.
+
 **Show the code:** the withdrawal, in [`account_transfer_workflow.py` lines 53–55](workflows/python/src/banking_workflows/account_transfer_workflow.py#L53-L55), and the helper that runs every Activity, on [line 24](workflows/python/src/banking_workflows/account_transfer_workflow.py#L24).
 
 ```python
@@ -100,6 +102,8 @@ execute_activity = partial(workflow.execute_activity_method, start_to_close_time
 4. Say: "The withdrawal service was down for about 20 seconds. Nobody wrote retry code for that. Temporal retried the Activity with growing waits until the service came back."
 5. While it retries, the Retry Policy comment at the top of the code panel lights pink. Say: "We didn't set a Retry Policy, so this uses Temporal's default: the first retry after 1 second, each wait twice the last, up to 100 seconds, with no limit on attempts. You can change any of that, for every Activity or just one."
 6. For proof, click **Open execution** at the bottom of **Behind the scenes** while it's retrying. The pending Activity shows its attempt count and last failure. The Event History records the Activity once, when it finishes, not once per failed attempt.
+
+**With the Worker in your IDE:** set one breakpoint on the first line inside the `withdraw` Activity ([README step 5](README.md#5-set-breakpoints-and-step-through-a-transfer) names it in each language). Your IDE stops once per attempt, five times in all. Step over one line and look at `attempt`: it goes up by one each time. Then press Continue. Each pause adds to the wait, and a pause over 5 seconds counts as one more failed attempt.
 
 **Show the code:** the Retry Policy comment and the timeout, in [`account_transfer_workflow.py` lines 16–23](workflows/python/src/banking_workflows/account_transfer_workflow.py#L16-L23).
 
@@ -125,6 +129,8 @@ START_TO_CLOSE = timedelta(seconds=5)
 4. For proof, click **Open execution** at the bottom of **Behind the scenes**. It ends **Failed** with type `DepositFailed`, and the history shows the undo-withdrawal Activity completing before the failure.
 
 This scenario fails every transfer, whichever accounts you pick.
+
+**With the Worker in your IDE:** in the Workflow file ([README step 5](README.md#5-set-breakpoints-and-step-through-a-transfer) names it in each language), set one breakpoint on the call that undoes the withdrawal, in the code that runs when the deposit fails. Your IDE stops there after the deposit fails. Look at the error to see "Account is invalid", then Continue, and the money goes back.
 
 **Show the code:** first how the Activity stops the retries, in [`activities.py` lines 142–154](workflows/python/src/banking_workflows/activities.py#L142-L154).
 
@@ -174,6 +180,8 @@ except ActivityError as err:
 
 If nobody answers in 30 seconds, the transfer fails with `ApprovalTimeout`. After **Deny**, it fails at once with `ApprovalDenied`. Either way, approval comes before the withdrawal, so no money moved and there's nothing to give back. Use section 3 to show money going back.
 
+**With the Worker in your IDE:** in the Workflow file ([README step 5](README.md#5-set-breakpoints-and-step-through-a-transfer) names it in each language), set one breakpoint on the line just after the wait for approval: the check that the transfer was approved. Nothing stops while the Workflow waits. Your IDE stops when you press **Approve** or **Deny**, because the Signal wakes the Workflow. Look at the approved flag, then Continue.
+
 **Show the code:** the wait, in [`account_transfer_workflow.py` lines 40–51](workflows/python/src/banking_workflows/account_transfer_workflow.py#L40-L51), and the Signal handlers at [lines 78–84](workflows/python/src/banking_workflows/account_transfer_workflow.py#L78-L84).
 
 ```python
@@ -217,6 +225,8 @@ def deny_transfer(self) -> None:
 7. Say: "We deployed new code in a new Worker. It had never seen this transfer, but it picked it up after the withdrawal, from the history in Temporal, and didn't withdraw twice."
 
 **Deploy code fix** changes only your browser's Worker. Each browser's Bug in Workflow transfers run on that browser's own Task Queue, so other presenters keep their bug until they deploy their own fix. Your next Bug in Workflow transfer starts on v1 again. At most 10 browsers can run this scenario at once. Past that, the review screen says "Bug in Workflow is busy with other presenters' demos; try again shortly".
+
+**With the Worker in your IDE:** set one breakpoint on the line that throws the bug, in the file the table under **To fix the code by hand** names. Your IDE stops there at every retry: that's Temporal retrying the Workflow Task. Continue each time. When you fix the bug, by hand or with **Deploy code fix**, the code no longer reaches that line, and the transfer finishes.
 
 **Show the code:** the bug, in [`bug_workflow.py` lines 35–38](workflows/python/src/banking_workflows/bug_workflow.py#L35-L38). Version 2, in the same file, is the same code without these lines.
 

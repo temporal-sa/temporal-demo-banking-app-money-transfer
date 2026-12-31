@@ -279,11 +279,11 @@ Temporal's timeouts keep running while you're paused:
 - **In an Activity**, each attempt has 5 seconds. If you stay paused longer, Temporal starts another attempt, and **Behind the scenes** shows it. Continue, and the transfer finishes.
 - **Human-in-the-Loop** waits 30 seconds for an approval, and that wait keeps counting while you're paused.
 
-The Bug in Workflow code is in the files listed in [RUNBOOK section 5](RUNBOOK.md#5-a-bug-pauses-the-transfer-until-you-deploy-a-fix-bug-in-workflow).
+Every other scenario works the same way with a different breakpoint. Each section of the [RUNBOOK walkthrough](RUNBOOK.md#the-walkthrough) says where, under **With the Worker in your IDE**.
 
 ### 6. Present the demo
 
-Clear your breakpoints, or every transfer stops at them. Then follow [RUNBOOK.md](RUNBOOK.md#the-walkthrough).
+Follow [RUNBOOK.md](RUNBOOK.md#the-walkthrough). Before each section, clear your breakpoints and set only the one the section names under **With the Worker in your IDE**, or every transfer stops at them.
 
 ### 7. Stop
 
