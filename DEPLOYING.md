@@ -14,7 +14,6 @@ You need:
 | Where | Worker | How |
 |---|---|---|
 | The tmprl-demo.cloud catalog, which serves https://banking-app.tmprl-demo.cloud | Go | The catalog team runs it. Its setup isn't in this repo |
-| Kubernetes on AWS, with [deploy/k8s](deploy/k8s/README.md) | Python | Run `./deploy/k8s/deploy.sh` from the `temporal-demo-banking-app-money-transfer` folder. It is preset to the tmprl-demo AWS account, the same host name and its Namespace, so change those before you use it anywhere else |
 | Any machine with Docker Compose | Any of the eight | Create `cloud.env` as the README's [Temporal Cloud](README.md#temporal-cloud) section shows, then run `make demo CLOUD_ENV=cloud.env WORKER=<language>` from the `temporal-demo-banking-app-money-transfer` folder |
 
 ## What to expose
@@ -76,14 +75,13 @@ The app sends no CORS headers and refuses a cross-origin POST with 403.
 
 ### How to set them
 
-- **Docker Compose:** add the settings to `cloud.env`, or set them in your shell before `make demo`. For example, `BANKING_MAX_OPEN_TRANSFERS=100` in `cloud.env`.
-- **deploy/k8s:** add a `--from-literal=NAME=value` line to the `kubectl create configmap` command in `apply_configmap` in `deploy/k8s/deploy.sh`. `deploy/k8s/configmap.yaml` isn't used.
+Add them to `cloud.env`, or set them in your shell before `make demo`. For example, `BANKING_MAX_OPEN_TRANSFERS=100` in `cloud.env`. On another host, set them as environment variables on the server container.
 
 ### Client IPs behind a proxy
 
 The client IP is the address that opened the connection, unless that address is a trusted proxy. Then it's the last `X-Forwarded-For` entry, which is the address that connected to the proxy.
 
-Behind a proxy, set `BANKING_TRUSTED_PROXIES` to the proxy's address range. Without it, every visitor arrives from the proxy's address and shares one rate limit. `deploy.sh` refuses to deploy with it empty, unless you set `BANKING_ALLOW_SHARED_RATE_LIMIT=1`.
+Behind a proxy, set `BANKING_TRUSTED_PROXIES` to the proxy's address range. Without it, every visitor arrives from the proxy's address and shares one rate limit.
 
 Leave it unset on your own machine. A `curl` from your machine arrives from the Docker network, and trusting that range would let it pick its own IP.
 
@@ -130,4 +128,4 @@ Steps:
 | `BANKING_BACKEND_URL` | The server's port 8001, as the Lambda reaches it. The fake bank and the progress reports live there, so without it every transfer stalls. Keep this port off the internet |
 | `BANKING_ENCRYPT` | `1` to keep payload encryption on |
 
-The `deploy/k8s` setup keeps port 8001 inside the cluster, so a Lambda can't reach it there. Run the server where the Lambda can reach port 8001 on a private network, for example in the same VPC.
+Run the server where the Lambda can reach port 8001 on a private network, for example in the same VPC.

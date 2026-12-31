@@ -18,6 +18,7 @@ temporal.db
 # IDE
 .idea/
 .vscode/
+.zed/
 *.swp
 *.swo
 *~

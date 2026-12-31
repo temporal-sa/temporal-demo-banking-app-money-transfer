@@ -89,7 +89,7 @@ Docker runs Temporal, the app and the fake bank. Your IDE runs the Worker, so yo
 
 4. Open the code in your IDE:
 
-   - **VS Code:** open the `temporal-demo-banking-app-money-transfer` folder.
+   - **VS Code or Zed:** open the `temporal-demo-banking-app-money-transfer` folder.
    - **A JetBrains IDE:** open the folder for your language: `workflows/java` (as a Gradle project), `workflows/go`, `workflows/typescript`, `workflows/dotnet`, `workflows/ruby`, `workflows/php` or `workflows/rust`. For Python, open the `temporal-demo-banking-app-money-transfer` folder and choose the interpreter in `.venv`.
    - **Java in IntelliJ IDEA only:** go to **Settings > Build, Execution, Deployment > Build Tools > Gradle** and set **Distribution** to your Gradle install. The repository has no Gradle wrapper.
 
@@ -175,9 +175,44 @@ Here are the steps to start the Worker from your IDE.
 4. For Ruby with `ENCRYPT=1` or `CLOUD_ENV=cloud.env`: the Ruby debugger can't read `ide.env`, so copy its other lines into the Ruby Worker's `env`.
 5. Open **Run and Debug**, choose your Worker, and press F5. The Debug Console shows the Worker's log.
 
-**PHP, in PhpStorm or VS Code**
+**Zed**
 
-1. Start listening for Xdebug. In PhpStorm, choose **Run > Start Listening for PHP Debug Connections**. In VS Code, create the `launch.json` above, choose **PHP: listen for Xdebug** in **Run and Debug**, and press F5.
+1. Open the `temporal-demo-banking-app-money-transfer` folder in Zed.
+2. For Java, install the **Java** extension. For Ruby, install the **Ruby** extension. Go, Python, TypeScript, Rust and PHP need nothing. Zed has no documented debugger for .NET: use Rider or VS Code for it.
+3. For Python, check that the toolchain in the status bar is the one in `.venv`. If it isn't, click it and choose `.venv`.
+4. In the `temporal-demo-banking-app-money-transfer` folder, create `.zed/debug.json` with this content:
+
+   ```json
+   [
+     { "label": "Java Worker", "adapter": "Java", "request": "launch", "mainClass": "banking.BankingWorker",
+       "cwd": "$ZED_WORKTREE_ROOT/workflows/java",
+       "env": { "BANKING_BACKEND_URL": "http://127.0.0.1:8001", "TEMPORAL_DEBUG": "true" } },
+     { "label": "Go Worker", "adapter": "Delve", "request": "launch", "mode": "debug",
+       "program": "$ZED_WORKTREE_ROOT/workflows/go", "cwd": "$ZED_WORKTREE_ROOT/workflows/go",
+       "env": { "BANKING_BACKEND_URL": "http://127.0.0.1:8001", "TEMPORAL_DEBUG": "true" } },
+     { "label": "Python Worker", "adapter": "Debugpy", "request": "launch", "module": "banking_workflows.worker",
+       "cwd": "$ZED_WORKTREE_ROOT",
+       "env": { "BANKING_BACKEND_URL": "http://127.0.0.1:8001", "TEMPORAL_DEBUG": "true" } },
+     { "label": "TypeScript Worker", "adapter": "JavaScript", "type": "node", "request": "launch",
+       "program": "$ZED_WORKTREE_ROOT/workflows/typescript/lib/worker.js", "cwd": "$ZED_WORKTREE_ROOT/workflows/typescript",
+       "env": { "BANKING_BACKEND_URL": "http://127.0.0.1:8001", "TEMPORAL_DEBUG": "true" } },
+     { "label": "Ruby Worker", "adapter": "rdbg", "request": "launch", "script": "worker.rb",
+       "cwd": "$ZED_WORKTREE_ROOT/workflows/ruby",
+       "env": { "BANKING_BACKEND_URL": "http://127.0.0.1:8001", "TEMPORAL_DEBUG": "true" } },
+     { "label": "Rust Worker", "adapter": "CodeLLDB", "request": "launch", "sourceLanguages": ["rust"],
+       "build": { "command": "cargo", "args": ["build", "--bin", "banking-worker"], "cwd": "$ZED_WORKTREE_ROOT/workflows/rust" },
+       "program": "$ZED_WORKTREE_ROOT/workflows/rust/target/debug/banking-worker", "cwd": "$ZED_WORKTREE_ROOT/workflows/rust",
+       "env": { "BANKING_BACKEND_URL": "http://127.0.0.1:8001", "TEMPORAL_DEBUG": "true" } },
+     { "label": "PHP: listen for Xdebug", "adapter": "Xdebug", "request": "launch", "port": 9003 }
+   ]
+   ```
+
+5. If you used `ENCRYPT=1` or `CLOUD_ENV=cloud.env`: Zed can't read `ide.env`, so copy its other lines into your Worker's `env` in the same `"NAME": "value"` form.
+6. Press F4 (or run **debugger: start** from the Command Palette), choose your Worker, and press Enter. The Debug panel opens at the bottom and shows the Worker's log.
+
+**PHP, in PhpStorm, VS Code or Zed**
+
+1. Start listening for Xdebug. In PhpStorm, choose **Run > Start Listening for PHP Debug Connections**. In VS Code, create the `launch.json` above, choose **PHP: listen for Xdebug** in **Run and Debug**, and press F5. In Zed, create the `debug.json` above, press F4, and choose **PHP: listen for Xdebug**.
 2. In the terminal, in the `temporal-demo-banking-app-money-transfer` folder, start the Worker. RoadRunner starts the PHP processes, and Xdebug connects them to your IDE:
 
    ```bash
@@ -392,7 +427,6 @@ Step 5 of [Run the Worker in your IDE](#5-set-breakpoints-and-step-through-a-tra
 ├── docker-compose.yml     # Temporal dev server (local profile), the server, the Workers, the codec server (encrypt profile)
 ├── docker-compose.dev.yml # make dev: Vite dev server, server rebuild on save, Worker source mounts
 ├── docker-compose.ide.yml # make ide: publishes the server's port 8001 on 127.0.0.1
-├── deploy/k8s/            # Kubernetes deploy of the server and the Python Worker
 ├── Makefile               # make help lists the commands
 ├── RUNBOOK.md             # How to present the demo
 ├── DEPLOYING.md           # How to host it for other people
