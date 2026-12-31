@@ -1,25 +1,30 @@
+"""Runs the money transfer Workflows and Activities."""
+
 from __future__ import annotations
 
 import asyncio
 import dataclasses
 import logging
 import os
+import signal
+from datetime import timedelta
 
 import temporalio.converter
 from temporalio.client import Client, ClientConnectConfig, TLSConfig
 from temporalio.worker import Worker, WorkerConfig
 
-from banking_workflows.account_transfer_workflow import (
-    TASK_QUEUE,
-    AccountTransferWorkflow,
-)
-from banking_workflows.account_transfer_workflow_scenarios import (
-    AccountTransferWorkflowScenarios,
-)
-from banking_workflows.activities import AccountTransferActivities
-
+from banking_workflows.account_transfer_workflow import AccountTransferWorkflow
+from banking_workflows.activities import TransferActivities
+from banking_workflows.backend import BackendClient
+from banking_workflows.bank import BankClient
+from banking_workflows.bug_workers import BugWorkerManager
+from banking_workflows.models import TASK_QUEUE
 
 _TRUE_ENV_VALUES = {"1", "true", "yes", "on"}
+
+# How long in-flight Activities get to finish on shutdown. Under Docker's
+# 10-second stop grace period, with time left to close the clients.
+SHUTDOWN_TIMEOUT = timedelta(seconds=8)
 
 
 def _env_enabled(name: str) -> bool:
@@ -35,16 +40,12 @@ def _first_env(*names: str) -> str:
 
 
 def build_data_converter() -> temporalio.converter.DataConverter:
-    encrypt = _env_enabled("BANKING_ENCRYPT")
-
     data_converter = temporalio.converter.default()
-    if encrypt:
+    if _env_enabled("BANKING_ENCRYPT"):
         from banking_workflows.codec import EncryptionCodec
 
         print("Encrypting payloads")
-        data_converter = dataclasses.replace(
-            data_converter, payload_codec=EncryptionCodec()
-        )
+        data_converter = dataclasses.replace(data_converter, payload_codec=EncryptionCodec())
     return data_converter
 
 
@@ -65,7 +66,7 @@ def build_client_connect_config(
 
     # Prefer API key auth
     if api_key:
-        print(f"Using API key auth ({api_key[:4]}...{api_key[-4:]})")
+        print("Using API key auth")
         print(f"  Address:   {address}")
         print(f"  Namespace: {namespace}")
         kwargs["api_key"] = api_key
@@ -86,22 +87,20 @@ def build_client_connect_config(
     return kwargs
 
 
-def build_worker_config() -> WorkerConfig:
-    task_queue = os.getenv("TEMPORAL_TASK_QUEUE") or TASK_QUEUE
-    activities = AccountTransferActivities()
+def build_activities() -> tuple[TransferActivities, BackendClient]:
+    """The Activities, with clients for the API and the bank at BANKING_BACKEND_URL."""
+    backend_url = os.getenv("BANKING_BACKEND_URL", "")
+    backend = BackendClient(backend_url)
+    return TransferActivities(backend, BankClient(backend_url)), backend
 
+
+def build_worker_config(activities: TransferActivities) -> WorkerConfig:
+    """The main Worker: every scenario but Bug in Workflow, on the shared queue.
+    The caller closes the activities' clients when the Worker stops."""
     return {
-        "task_queue": task_queue,
-        "workflows": [AccountTransferWorkflow, AccountTransferWorkflowScenarios],
-        "activities": [
-            activities.validate,
-            activities.withdraw,
-            activities.deposit,
-            activities.sendNotification,
-            activities.undoWithdraw,
-            activities.registerApproval,
-            activities.removeApproval,
-        ],
+        "task_queue": os.getenv("TEMPORAL_TASK_QUEUE") or TASK_QUEUE,
+        "workflows": [AccountTransferWorkflow],
+        "activities": activities.all(),
     }
 
 
@@ -113,10 +112,42 @@ async def run_worker(client: Client | None = None) -> None:
     if client is None:
         client = await build_client()
 
-    worker_config = build_worker_config()
-    worker = Worker(client, **worker_config)
-    print(f"Worker started, listening on task queue: {worker_config['task_queue']}")
-    await worker.run()
+    activities, backend = build_activities()
+    worker_config = build_worker_config(activities)
+    worker = Worker(client, **worker_config, graceful_shutdown_timeout=SHUTDOWN_TIMEOUT)
+
+    # On SIGTERM (a deploy, a Kubernetes rollout) or Ctrl-C, stop polling and
+    # give in-flight Activities up to graceful_shutdown_timeout to finish.
+    # The main Worker and the Bug in Workflow Workers stop at the same time,
+    # so the whole shutdown fits in Docker's 10-second stop grace period.
+    stop = asyncio.Event()
+    loop = asyncio.get_running_loop()
+    for sig in (signal.SIGINT, signal.SIGTERM):
+        try:
+            loop.add_signal_handler(sig, stop.set)
+        except NotImplementedError:  # Windows: Ctrl-C raises KeyboardInterrupt instead.
+            pass
+
+    running = asyncio.create_task(worker.run())
+    # If the main Worker fails, stop the Bug in Workflow Workers as well.
+    running.add_done_callback(lambda _: stop.set())
+    print(f"Python worker started, listening on task queue: {worker_config['task_queue']}")
+
+    # Bug in Workflow runs on each browser's own queue, with its own Worker.
+    # run returns once stop is set, after stopping those Workers.
+    bug_workers = asyncio.create_task(BugWorkerManager(client, activities, backend).run(stop))
+    await stop.wait()
+
+    async def stop_main_worker() -> None:
+        if not running.done():
+            await worker.shutdown()
+
+    try:
+        await asyncio.gather(stop_main_worker(), bug_workers)
+        await running
+    finally:
+        await backend.close()
+        await activities.bank.close()
 
 
 def main() -> None:

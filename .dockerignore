@@ -7,6 +7,7 @@ frontend/dist
 .DS_Store
 .images
 cloud.env
+ide.env
 workflows/go/bin
 workflows/typescript/lib
 workflows/typescript/node_modules
@@ -14,5 +15,7 @@ workflows/java/build
 workflows/java/.gradle
 workflows/dotnet/bin
 workflows/dotnet/obj
+workflows/dotnet/Tests/bin
+workflows/dotnet/Tests/obj
 workflows/rust/target
 workflows/php/vendor

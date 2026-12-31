@@ -4,14 +4,22 @@
   "type": "project",
   "license": "MIT",
   "require": {
-    "php": ">=8.4",
+    "php": "^8.5",
     "ext-openssl": "*",
+    "ext-pcntl": "*",
     "ext-sockets": "*",
-    "symfony/http-client": "^7.0",
-    "temporal/sdk": "2.20.*"
+    "symfony/http-client": "^8.0",
+    "temporal/sdk": "^2.22"
+  },
+  "require-dev": {
+    "ext-grpc": "*",
+    "phpunit/phpunit": "^12.0"
   },
   "autoload": {
     "classmap": ["src/"]
+  },
+  "autoload-dev": {
+    "classmap": ["tests/support/"]
   },
   "config": {
     "sort-packages": true

@@ -1,0 +1,866 @@
+{
+  "events": [
+    {
+      "eventId": "1",
+      "eventTime": "2026-12-22T14:21:19.398676308Z",
+      "eventType": "EVENT_TYPE_WORKFLOW_EXECUTION_STARTED",
+      "taskId": "1048672",
+      "workflowExecutionStartedEventAttributes": {
+        "workflowType": {
+          "name": "AccountTransferWorkflow"
+        },
+        "taskQueue": {
+          "name": "MoneyTransfer",
+          "kind": "TASK_QUEUE_KIND_NORMAL"
+        },
+        "input": {
+          "payloads": [
+            {
+              "metadata": {
+                "encoding": "anNvbi9wbGFpbg=="
+              },
+              "data": "eyJhbW91bnQiOjE1MDAsImZyb21BY2NvdW50IjoiQUNDLTAwMSIsInRvQWNjb3VudCI6IkFDQy0wMDIifQ=="
+            }
+          ]
+        },
+        "workflowExecutionTimeout": "300s",
+        "workflowRunTimeout": "300s",
+        "workflowTaskTimeout": "10s",
+        "originalExecutionRunId": "01a29e20-cca6-7a50-a9b8-64f33055c943",
+        "identity": "1@81157d299345@",
+        "firstExecutionRunId": "01a29e20-cca6-7a50-a9b8-64f33055c943",
+        "attempt": 1,
+        "workflowExecutionExpirationTime": "2026-12-22T14:26:19.399Z",
+        "firstWorkflowTaskBackoff": "0s",
+        "header": {},
+        "workflowId": "transfer-MoneyTransfer-9152f247-0f1dcc17-3175-432a-8312-bce88a506cfc"
+      }
+    },
+    {
+      "eventId": "2",
+      "eventTime": "2026-12-22T14:21:19.398723577Z",
+      "eventType": "EVENT_TYPE_WORKFLOW_TASK_SCHEDULED",
+      "taskId": "1048673",
+      "workflowTaskScheduledEventAttributes": {
+        "taskQueue": {
+          "name": "MoneyTransfer",
+          "kind": "TASK_QUEUE_KIND_NORMAL"
+        },
+        "startToCloseTimeout": "10s",
+        "attempt": 1
+      }
+    },
+    {
+      "eventId": "3",
+      "eventTime": "2026-12-22T14:21:19.400773415Z",
+      "eventType": "EVENT_TYPE_WORKFLOW_TASK_STARTED",
+      "taskId": "1048679",
+      "workflowTaskStartedEventAttributes": {
+        "scheduledEventId": "2",
+        "identity": "1@fb6d74ec301f@",
+        "requestId": "3a961eb0-715a-4c4e-ba77-71c3bdee039b",
+        "historySizeBytes": "419",
+        "workerVersion": {
+          "buildId": "5620b591df2b8b0c344058d6508410e4"
+        }
+      }
+    },
+    {
+      "eventId": "4",
+      "eventTime": "2026-12-22T14:21:19.403634288Z",
+      "eventType": "EVENT_TYPE_WORKFLOW_TASK_COMPLETED",
+      "taskId": "1048684",
+      "workflowTaskCompletedEventAttributes": {
+        "scheduledEventId": "2",
+        "startedEventId": "3",
+        "identity": "1@fb6d74ec301f@",
+        "workerVersion": {
+          "buildId": "5620b591df2b8b0c344058d6508410e4"
+        },
+        "sdkMetadata": {
+          "langUsedFlags": [
+            3
+          ],
+          "sdkName": "temporal-go",
+          "sdkVersion": "1.50.0"
+        },
+        "meteringMetadata": {}
+      }
+    },
+    {
+      "eventId": "5",
+      "eventTime": "2026-12-22T14:21:19.403843856Z",
+      "eventType": "EVENT_TYPE_UPSERT_WORKFLOW_SEARCH_ATTRIBUTES",
+      "taskId": "1048685",
+      "upsertWorkflowSearchAttributesEventAttributes": {
+        "workflowTaskCompletedEventId": "4",
+        "searchAttributes": {
+          "indexedFields": {
+            "Step": {
+              "metadata": {
+                "encoding": "anNvbi9wbGFpbg==",
+                "type": "S2V5d29yZA=="
+              },
+              "data": "IlZhbGlkYXRlIg=="
+            }
+          }
+        }
+      }
+    },
+    {
+      "eventId": "6",
+      "eventTime": "2026-12-22T14:21:19.403860995Z",
+      "eventType": "EVENT_TYPE_ACTIVITY_TASK_SCHEDULED",
+      "taskId": "1048686",
+      "activityTaskScheduledEventAttributes": {
+        "activityId": "6",
+        "activityType": {
+          "name": "Validate"
+        },
+        "taskQueue": {
+          "name": "MoneyTransfer",
+          "kind": "TASK_QUEUE_KIND_NORMAL"
+        },
+        "header": {},
+        "input": {
+          "payloads": [
+            {
+              "metadata": {
+                "encoding": "anNvbi9wbGFpbg=="
+              },
+              "data": "eyJhbW91bnQiOjE1MDAsImZyb21BY2NvdW50IjoiQUNDLTAwMSIsInRvQWNjb3VudCI6IkFDQy0wMDIifQ=="
+            }
+          ]
+        },
+        "scheduleToCloseTimeout": "300s",
+        "scheduleToStartTimeout": "300s",
+        "startToCloseTimeout": "5s",
+        "heartbeatTimeout": "0s",
+        "workflowTaskCompletedEventId": "4",
+        "retryPolicy": {
+          "initialInterval": "1s",
+          "backoffCoefficient": 2,
+          "maximumInterval": "100s"
+        },
+        "useWorkflowBuildId": true
+      }
+    },
+    {
+      "eventId": "7",
+      "eventTime": "2026-12-22T14:21:19.403873399Z",
+      "eventType": "EVENT_TYPE_ACTIVITY_TASK_STARTED",
+      "taskId": "1048762",
+      "activityTaskStartedEventAttributes": {
+        "scheduledEventId": "6",
+        "identity": "1@fb6d74ec301f@",
+        "requestId": "de62348e-31e7-424a-b54e-8ac6db863612",
+        "attempt": 1,
+        "workerVersion": {
+          "buildId": "5620b591df2b8b0c344058d6508410e4"
+        }
+      }
+    },
+    {
+      "eventId": "8",
+      "eventTime": "2026-12-22T14:21:20.414524725Z",
+      "eventType": "EVENT_TYPE_ACTIVITY_TASK_COMPLETED",
+      "taskId": "1048763",
+      "activityTaskCompletedEventAttributes": {
+        "scheduledEventId": "6",
+        "startedEventId": "7",
+        "identity": "1@fb6d74ec301f@"
+      }
+    },
+    {
+      "eventId": "9",
+      "eventTime": "2026-12-22T14:21:20.414555798Z",
+      "eventType": "EVENT_TYPE_WORKFLOW_TASK_SCHEDULED",
+      "taskId": "1048764",
+      "workflowTaskScheduledEventAttributes": {
+        "taskQueue": {
+          "name": "fb6d74ec301f:2fb1759b-a796-4414-82da-553f62369de7",
+          "kind": "TASK_QUEUE_KIND_STICKY",
+          "normalName": "MoneyTransfer"
+        },
+        "startToCloseTimeout": "10s",
+        "attempt": 1
+      }
+    },
+    {
+      "eventId": "10",
+      "eventTime": "2026-12-22T14:21:20.418345468Z",
+      "eventType": "EVENT_TYPE_WORKFLOW_TASK_STARTED",
+      "taskId": "1048768",
+      "workflowTaskStartedEventAttributes": {
+        "scheduledEventId": "9",
+        "identity": "1@fb6d74ec301f@",
+        "requestId": "13b1efb2-74c7-473e-b031-b244bd03263c",
+        "historySizeBytes": "1217",
+        "workerVersion": {
+          "buildId": "5620b591df2b8b0c344058d6508410e4"
+        }
+      }
+    },
+    {
+      "eventId": "11",
+      "eventTime": "2026-12-22T14:21:20.424788657Z",
+      "eventType": "EVENT_TYPE_WORKFLOW_TASK_COMPLETED",
+      "taskId": "1048773",
+      "workflowTaskCompletedEventAttributes": {
+        "scheduledEventId": "9",
+        "startedEventId": "10",
+        "identity": "1@fb6d74ec301f@",
+        "workerVersion": {
+          "buildId": "5620b591df2b8b0c344058d6508410e4"
+        },
+        "sdkMetadata": {},
+        "meteringMetadata": {}
+      }
+    },
+    {
+      "eventId": "12",
+      "eventTime": "2026-12-22T14:21:20.425581870Z",
+      "eventType": "EVENT_TYPE_UPSERT_WORKFLOW_SEARCH_ATTRIBUTES",
+      "taskId": "1048774",
+      "upsertWorkflowSearchAttributesEventAttributes": {
+        "workflowTaskCompletedEventId": "11",
+        "searchAttributes": {
+          "indexedFields": {
+            "Step": {
+              "metadata": {
+                "encoding": "anNvbi9wbGFpbg==",
+                "type": "S2V5d29yZA=="
+              },
+              "data": "IkFwcHJvdmFsIg=="
+            }
+          }
+        }
+      }
+    },
+    {
+      "eventId": "13",
+      "eventTime": "2026-12-22T14:21:20.425682628Z",
+      "eventType": "EVENT_TYPE_ACTIVITY_TASK_SCHEDULED",
+      "taskId": "1048775",
+      "activityTaskScheduledEventAttributes": {
+        "activityId": "13",
+        "activityType": {
+          "name": "RegisterApproval"
+        },
+        "taskQueue": {
+          "name": "MoneyTransfer",
+          "kind": "TASK_QUEUE_KIND_NORMAL"
+        },
+        "header": {},
+        "input": {
+          "payloads": [
+            {
+              "metadata": {
+                "encoding": "anNvbi9wbGFpbg=="
+              },
+              "data": "eyJhbW91bnQiOjE1MDAsImZyb21BY2NvdW50IjoiQUNDLTAwMSIsInRvQWNjb3VudCI6IkFDQy0wMDIifQ=="
+            }
+          ]
+        },
+        "scheduleToCloseTimeout": "300s",
+        "scheduleToStartTimeout": "300s",
+        "startToCloseTimeout": "5s",
+        "heartbeatTimeout": "0s",
+        "workflowTaskCompletedEventId": "11",
+        "retryPolicy": {
+          "initialInterval": "1s",
+          "backoffCoefficient": 2,
+          "maximumInterval": "100s"
+        },
+        "useWorkflowBuildId": true
+      }
+    },
+    {
+      "eventId": "14",
+      "eventTime": "2026-12-22T14:21:20.425749172Z",
+      "eventType": "EVENT_TYPE_ACTIVITY_TASK_STARTED",
+      "taskId": "1048779",
+      "activityTaskStartedEventAttributes": {
+        "scheduledEventId": "13",
+        "identity": "1@fb6d74ec301f@",
+        "requestId": "f25e447f-7395-4cbd-856f-7d78a353d7cf",
+        "attempt": 1,
+        "workerVersion": {
+          "buildId": "5620b591df2b8b0c344058d6508410e4"
+        }
+      }
+    },
+    {
+      "eventId": "15",
+      "eventTime": "2026-12-22T14:21:20.430730399Z",
+      "eventType": "EVENT_TYPE_ACTIVITY_TASK_COMPLETED",
+      "taskId": "1048780",
+      "activityTaskCompletedEventAttributes": {
+        "scheduledEventId": "13",
+        "startedEventId": "14",
+        "identity": "1@fb6d74ec301f@"
+      }
+    },
+    {
+      "eventId": "16",
+      "eventTime": "2026-12-22T14:21:20.430782663Z",
+      "eventType": "EVENT_TYPE_WORKFLOW_TASK_SCHEDULED",
+      "taskId": "1048781",
+      "workflowTaskScheduledEventAttributes": {
+        "taskQueue": {
+          "name": "fb6d74ec301f:2fb1759b-a796-4414-82da-553f62369de7",
+          "kind": "TASK_QUEUE_KIND_STICKY",
+          "normalName": "MoneyTransfer"
+        },
+        "startToCloseTimeout": "10s",
+        "attempt": 1
+      }
+    },
+    {
+      "eventId": "17",
+      "eventTime": "2026-12-22T14:21:20.432724045Z",
+      "eventType": "EVENT_TYPE_WORKFLOW_TASK_STARTED",
+      "taskId": "1048791",
+      "workflowTaskStartedEventAttributes": {
+        "scheduledEventId": "16",
+        "identity": "1@fb6d74ec301f@",
+        "requestId": "bb53e7d9-a55b-4dba-bca5-11397ff2d378",
+        "historySizeBytes": "2000",
+        "workerVersion": {
+          "buildId": "5620b591df2b8b0c344058d6508410e4"
+        }
+      }
+    },
+    {
+      "eventId": "18",
+      "eventTime": "2026-12-22T14:21:20.437365431Z",
+      "eventType": "EVENT_TYPE_WORKFLOW_TASK_COMPLETED",
+      "taskId": "1048798",
+      "workflowTaskCompletedEventAttributes": {
+        "scheduledEventId": "16",
+        "startedEventId": "17",
+        "identity": "1@fb6d74ec301f@",
+        "workerVersion": {
+          "buildId": "5620b591df2b8b0c344058d6508410e4"
+        },
+        "sdkMetadata": {},
+        "meteringMetadata": {}
+      }
+    },
+    {
+      "eventId": "19",
+      "eventTime": "2026-12-22T14:21:20.437421632Z",
+      "eventType": "EVENT_TYPE_TIMER_STARTED",
+      "taskId": "1048799",
+      "userMetadata": {
+        "summary": {
+          "metadata": {
+            "encoding": "anNvbi9wbGFpbg=="
+          },
+          "data": "IkF3YWl0V2l0aFRpbWVvdXQi"
+        }
+      },
+      "timerStartedEventAttributes": {
+        "timerId": "19",
+        "startToFireTimeout": "30s",
+        "workflowTaskCompletedEventId": "18"
+      }
+    },
+    {
+      "eventId": "20",
+      "eventTime": "2026-12-22T14:21:23.593020403Z",
+      "eventType": "EVENT_TYPE_WORKFLOW_EXECUTION_SIGNALED",
+      "taskId": "1048946",
+      "workflowExecutionSignaledEventAttributes": {
+        "signalName": "approveTransfer",
+        "input": {
+          "payloads": [
+            {
+              "metadata": {
+                "encoding": "YmluYXJ5L251bGw="
+              }
+            }
+          ]
+        },
+        "identity": "1@81157d299345@",
+        "header": {},
+        "requestId": "a1595a7e-dd2c-4202-872e-f0a4bb5d5cfd"
+      }
+    },
+    {
+      "eventId": "21",
+      "eventTime": "2026-12-22T14:21:23.593114320Z",
+      "eventType": "EVENT_TYPE_WORKFLOW_TASK_SCHEDULED",
+      "taskId": "1048947",
+      "workflowTaskScheduledEventAttributes": {
+        "taskQueue": {
+          "name": "fb6d74ec301f:2fb1759b-a796-4414-82da-553f62369de7",
+          "kind": "TASK_QUEUE_KIND_STICKY",
+          "normalName": "MoneyTransfer"
+        },
+        "startToCloseTimeout": "10s",
+        "attempt": 1
+      }
+    },
+    {
+      "eventId": "22",
+      "eventTime": "2026-12-22T14:21:23.595188853Z",
+      "eventType": "EVENT_TYPE_WORKFLOW_TASK_STARTED",
+      "taskId": "1048951",
+      "workflowTaskStartedEventAttributes": {
+        "scheduledEventId": "21",
+        "identity": "1@fb6d74ec301f@",
+        "requestId": "bb815c43-2fde-4560-9ad9-b759c8e5a122",
+        "historySizeBytes": "2528",
+        "workerVersion": {
+          "buildId": "5620b591df2b8b0c344058d6508410e4"
+        }
+      }
+    },
+    {
+      "eventId": "23",
+      "eventTime": "2026-12-22T14:21:23.599261273Z",
+      "eventType": "EVENT_TYPE_WORKFLOW_TASK_COMPLETED",
+      "taskId": "1048956",
+      "workflowTaskCompletedEventAttributes": {
+        "scheduledEventId": "21",
+        "startedEventId": "22",
+        "identity": "1@fb6d74ec301f@",
+        "workerVersion": {
+          "buildId": "5620b591df2b8b0c344058d6508410e4"
+        },
+        "sdkMetadata": {},
+        "meteringMetadata": {}
+      }
+    },
+    {
+      "eventId": "24",
+      "eventTime": "2026-12-22T14:21:23.599740893Z",
+      "eventType": "EVENT_TYPE_UPSERT_WORKFLOW_SEARCH_ATTRIBUTES",
+      "taskId": "1048957",
+      "upsertWorkflowSearchAttributesEventAttributes": {
+        "workflowTaskCompletedEventId": "23",
+        "searchAttributes": {
+          "indexedFields": {
+            "Step": {
+              "metadata": {
+                "encoding": "anNvbi9wbGFpbg==",
+                "type": "S2V5d29yZA=="
+              },
+              "data": "IldpdGhkcmF3Ig=="
+            }
+          }
+        }
+      }
+    },
+    {
+      "eventId": "25",
+      "eventTime": "2026-12-22T14:21:23.599784882Z",
+      "eventType": "EVENT_TYPE_ACTIVITY_TASK_SCHEDULED",
+      "taskId": "1048958",
+      "activityTaskScheduledEventAttributes": {
+        "activityId": "25",
+        "activityType": {
+          "name": "Withdraw"
+        },
+        "taskQueue": {
+          "name": "MoneyTransfer",
+          "kind": "TASK_QUEUE_KIND_NORMAL"
+        },
+        "header": {},
+        "input": {
+          "payloads": [
+            {
+              "metadata": {
+                "encoding": "anNvbi9wbGFpbg=="
+              },
+              "data": "eyJhY2NvdW50IjoiQUNDLTAwMSIsImFtb3VudCI6MTUwMCwiaWRlbXBvdGVuY3lLZXkiOiJkOTRhZGMzOS0zOTRhLTRiMzEtYjIyYS1kMDJlNTVjMGNhYWYifQ=="
+            }
+          ]
+        },
+        "scheduleToCloseTimeout": "300s",
+        "scheduleToStartTimeout": "300s",
+        "startToCloseTimeout": "5s",
+        "heartbeatTimeout": "0s",
+        "workflowTaskCompletedEventId": "23",
+        "retryPolicy": {
+          "initialInterval": "1s",
+          "backoffCoefficient": 2,
+          "maximumInterval": "100s"
+        },
+        "useWorkflowBuildId": true
+      }
+    },
+    {
+      "eventId": "26",
+      "eventTime": "2026-12-22T14:21:23.599816787Z",
+      "eventType": "EVENT_TYPE_ACTIVITY_TASK_STARTED",
+      "taskId": "1048977",
+      "activityTaskStartedEventAttributes": {
+        "scheduledEventId": "25",
+        "identity": "1@fb6d74ec301f@",
+        "requestId": "efcb70fd-5009-4b88-a669-751975dfe655",
+        "attempt": 1,
+        "workerVersion": {
+          "buildId": "5620b591df2b8b0c344058d6508410e4"
+        }
+      }
+    },
+    {
+      "eventId": "27",
+      "eventTime": "2026-12-22T14:21:24.606334197Z",
+      "eventType": "EVENT_TYPE_ACTIVITY_TASK_COMPLETED",
+      "taskId": "1048978",
+      "activityTaskCompletedEventAttributes": {
+        "result": {
+          "payloads": [
+            {
+              "metadata": {
+                "encoding": "anNvbi9wbGFpbg=="
+              },
+              "data": "eyJjb25maXJtYXRpb25JZCI6IkNPTkYtVEZaU1JRRTYyRCJ9"
+            }
+          ]
+        },
+        "scheduledEventId": "25",
+        "startedEventId": "26",
+        "identity": "1@fb6d74ec301f@"
+      }
+    },
+    {
+      "eventId": "28",
+      "eventTime": "2026-12-22T14:21:24.606345023Z",
+      "eventType": "EVENT_TYPE_WORKFLOW_TASK_SCHEDULED",
+      "taskId": "1048979",
+      "workflowTaskScheduledEventAttributes": {
+        "taskQueue": {
+          "name": "fb6d74ec301f:2fb1759b-a796-4414-82da-553f62369de7",
+          "kind": "TASK_QUEUE_KIND_STICKY",
+          "normalName": "MoneyTransfer"
+        },
+        "startToCloseTimeout": "10s",
+        "attempt": 1
+      }
+    },
+    {
+      "eventId": "29",
+      "eventTime": "2026-12-22T14:21:24.607337963Z",
+      "eventType": "EVENT_TYPE_WORKFLOW_TASK_STARTED",
+      "taskId": "1048983",
+      "workflowTaskStartedEventAttributes": {
+        "scheduledEventId": "28",
+        "identity": "1@fb6d74ec301f@",
+        "requestId": "74983709-97f8-4a7a-a308-0e8016934f95",
+        "historySizeBytes": "3399",
+        "workerVersion": {
+          "buildId": "5620b591df2b8b0c344058d6508410e4"
+        }
+      }
+    },
+    {
+      "eventId": "30",
+      "eventTime": "2026-12-22T14:21:24.609281249Z",
+      "eventType": "EVENT_TYPE_WORKFLOW_TASK_COMPLETED",
+      "taskId": "1048988",
+      "workflowTaskCompletedEventAttributes": {
+        "scheduledEventId": "28",
+        "startedEventId": "29",
+        "identity": "1@fb6d74ec301f@",
+        "workerVersion": {
+          "buildId": "5620b591df2b8b0c344058d6508410e4"
+        },
+        "sdkMetadata": {},
+        "meteringMetadata": {}
+      }
+    },
+    {
+      "eventId": "31",
+      "eventTime": "2026-12-22T14:21:24.609486442Z",
+      "eventType": "EVENT_TYPE_UPSERT_WORKFLOW_SEARCH_ATTRIBUTES",
+      "taskId": "1048989",
+      "upsertWorkflowSearchAttributesEventAttributes": {
+        "workflowTaskCompletedEventId": "30",
+        "searchAttributes": {
+          "indexedFields": {
+            "Step": {
+              "metadata": {
+                "encoding": "anNvbi9wbGFpbg==",
+                "type": "S2V5d29yZA=="
+              },
+              "data": "IkRlcG9zaXQi"
+            }
+          }
+        }
+      }
+    },
+    {
+      "eventId": "32",
+      "eventTime": "2026-12-22T14:21:24.609507717Z",
+      "eventType": "EVENT_TYPE_ACTIVITY_TASK_SCHEDULED",
+      "taskId": "1048990",
+      "activityTaskScheduledEventAttributes": {
+        "activityId": "32",
+        "activityType": {
+          "name": "Deposit"
+        },
+        "taskQueue": {
+          "name": "MoneyTransfer",
+          "kind": "TASK_QUEUE_KIND_NORMAL"
+        },
+        "header": {},
+        "input": {
+          "payloads": [
+            {
+              "metadata": {
+                "encoding": "anNvbi9wbGFpbg=="
+              },
+              "data": "eyJhY2NvdW50IjoiQUNDLTAwMiIsImFtb3VudCI6MTUwMCwiaWRlbXBvdGVuY3lLZXkiOiJkOTRhZGMzOS0zOTRhLTRiMzEtYjIyYS1kMDJlNTVjMGNhYWYifQ=="
+            }
+          ]
+        },
+        "scheduleToCloseTimeout": "300s",
+        "scheduleToStartTimeout": "300s",
+        "startToCloseTimeout": "5s",
+        "heartbeatTimeout": "0s",
+        "workflowTaskCompletedEventId": "30",
+        "retryPolicy": {
+          "initialInterval": "1s",
+          "backoffCoefficient": 2,
+          "maximumInterval": "100s"
+        },
+        "useWorkflowBuildId": true
+      }
+    },
+    {
+      "eventId": "33",
+      "eventTime": "2026-12-22T14:21:24.609526443Z",
+      "eventType": "EVENT_TYPE_ACTIVITY_TASK_STARTED",
+      "taskId": "1048997",
+      "activityTaskStartedEventAttributes": {
+        "scheduledEventId": "32",
+        "identity": "1@fb6d74ec301f@",
+        "requestId": "a915d500-c906-40f9-a51d-ed5c3ddc2ad6",
+        "attempt": 1,
+        "workerVersion": {
+          "buildId": "5620b591df2b8b0c344058d6508410e4"
+        }
+      }
+    },
+    {
+      "eventId": "34",
+      "eventTime": "2026-12-22T14:21:25.612817619Z",
+      "eventType": "EVENT_TYPE_ACTIVITY_TASK_COMPLETED",
+      "taskId": "1048998",
+      "activityTaskCompletedEventAttributes": {
+        "result": {
+          "payloads": [
+            {
+              "metadata": {
+                "encoding": "anNvbi9wbGFpbg=="
+              },
+              "data": "eyJjb25maXJtYXRpb25JZCI6IkNPTkYtWkMyMk1LUE9SMyJ9"
+            }
+          ]
+        },
+        "scheduledEventId": "32",
+        "startedEventId": "33",
+        "identity": "1@fb6d74ec301f@"
+      }
+    },
+    {
+      "eventId": "35",
+      "eventTime": "2026-12-22T14:21:25.612853513Z",
+      "eventType": "EVENT_TYPE_WORKFLOW_TASK_SCHEDULED",
+      "taskId": "1048999",
+      "workflowTaskScheduledEventAttributes": {
+        "taskQueue": {
+          "name": "fb6d74ec301f:2fb1759b-a796-4414-82da-553f62369de7",
+          "kind": "TASK_QUEUE_KIND_STICKY",
+          "normalName": "MoneyTransfer"
+        },
+        "startToCloseTimeout": "10s",
+        "attempt": 1
+      }
+    },
+    {
+      "eventId": "36",
+      "eventTime": "2026-12-22T14:21:25.614472732Z",
+      "eventType": "EVENT_TYPE_WORKFLOW_TASK_STARTED",
+      "taskId": "1049003",
+      "workflowTaskStartedEventAttributes": {
+        "scheduledEventId": "35",
+        "identity": "1@fb6d74ec301f@",
+        "requestId": "1f4b4077-0e97-43d0-9ad0-78f8434fb89c",
+        "historySizeBytes": "4268",
+        "workerVersion": {
+          "buildId": "5620b591df2b8b0c344058d6508410e4"
+        }
+      }
+    },
+    {
+      "eventId": "37",
+      "eventTime": "2026-12-22T14:21:25.617598184Z",
+      "eventType": "EVENT_TYPE_WORKFLOW_TASK_COMPLETED",
+      "taskId": "1049008",
+      "workflowTaskCompletedEventAttributes": {
+        "scheduledEventId": "35",
+        "startedEventId": "36",
+        "identity": "1@fb6d74ec301f@",
+        "workerVersion": {
+          "buildId": "5620b591df2b8b0c344058d6508410e4"
+        },
+        "sdkMetadata": {},
+        "meteringMetadata": {}
+      }
+    },
+    {
+      "eventId": "38",
+      "eventTime": "2026-12-22T14:21:25.617934096Z",
+      "eventType": "EVENT_TYPE_UPSERT_WORKFLOW_SEARCH_ATTRIBUTES",
+      "taskId": "1049009",
+      "upsertWorkflowSearchAttributesEventAttributes": {
+        "workflowTaskCompletedEventId": "37",
+        "searchAttributes": {
+          "indexedFields": {
+            "Step": {
+              "metadata": {
+                "encoding": "anNvbi9wbGFpbg==",
+                "type": "S2V5d29yZA=="
+              },
+              "data": "IlNlbmQgbm90aWZpY2F0aW9uIg=="
+            }
+          }
+        }
+      }
+    },
+    {
+      "eventId": "39",
+      "eventTime": "2026-12-22T14:21:25.617971243Z",
+      "eventType": "EVENT_TYPE_ACTIVITY_TASK_SCHEDULED",
+      "taskId": "1049010",
+      "activityTaskScheduledEventAttributes": {
+        "activityId": "39",
+        "activityType": {
+          "name": "SendNotification"
+        },
+        "taskQueue": {
+          "name": "MoneyTransfer",
+          "kind": "TASK_QUEUE_KIND_NORMAL"
+        },
+        "header": {},
+        "input": {
+          "payloads": [
+            {
+              "metadata": {
+                "encoding": "anNvbi9wbGFpbg=="
+              },
+              "data": "eyJ3aXRoZHJhd2FsSWQiOiJDT05GLVRGWlNSUUU2MkQiLCJkZXBvc2l0SWQiOiJDT05GLVpDMjJNS1BPUjMifQ=="
+            }
+          ]
+        },
+        "scheduleToCloseTimeout": "300s",
+        "scheduleToStartTimeout": "300s",
+        "startToCloseTimeout": "5s",
+        "heartbeatTimeout": "0s",
+        "workflowTaskCompletedEventId": "37",
+        "retryPolicy": {
+          "initialInterval": "1s",
+          "backoffCoefficient": 2,
+          "maximumInterval": "100s"
+        },
+        "useWorkflowBuildId": true
+      }
+    },
+    {
+      "eventId": "40",
+      "eventTime": "2026-12-22T14:21:25.617991634Z",
+      "eventType": "EVENT_TYPE_ACTIVITY_TASK_STARTED",
+      "taskId": "1049016",
+      "activityTaskStartedEventAttributes": {
+        "scheduledEventId": "39",
+        "identity": "1@fb6d74ec301f@",
+        "requestId": "16b69b38-505c-4201-af56-cb97f3aec951",
+        "attempt": 1,
+        "workerVersion": {
+          "buildId": "5620b591df2b8b0c344058d6508410e4"
+        }
+      }
+    },
+    {
+      "eventId": "41",
+      "eventTime": "2026-12-22T14:21:26.621776816Z",
+      "eventType": "EVENT_TYPE_ACTIVITY_TASK_COMPLETED",
+      "taskId": "1049017",
+      "activityTaskCompletedEventAttributes": {
+        "scheduledEventId": "39",
+        "startedEventId": "40",
+        "identity": "1@fb6d74ec301f@"
+      }
+    },
+    {
+      "eventId": "42",
+      "eventTime": "2026-12-22T14:21:26.621786550Z",
+      "eventType": "EVENT_TYPE_WORKFLOW_TASK_SCHEDULED",
+      "taskId": "1049018",
+      "workflowTaskScheduledEventAttributes": {
+        "taskQueue": {
+          "name": "fb6d74ec301f:2fb1759b-a796-4414-82da-553f62369de7",
+          "kind": "TASK_QUEUE_KIND_STICKY",
+          "normalName": "MoneyTransfer"
+        },
+        "startToCloseTimeout": "10s",
+        "attempt": 1
+      }
+    },
+    {
+      "eventId": "43",
+      "eventTime": "2026-12-22T14:21:26.623029380Z",
+      "eventType": "EVENT_TYPE_WORKFLOW_TASK_STARTED",
+      "taskId": "1049022",
+      "workflowTaskStartedEventAttributes": {
+        "scheduledEventId": "42",
+        "identity": "1@fb6d74ec301f@",
+        "requestId": "3b4809c0-267c-408d-a9bd-34bdb89315e5",
+        "historySizeBytes": "5063",
+        "workerVersion": {
+          "buildId": "5620b591df2b8b0c344058d6508410e4"
+        }
+      }
+    },
+    {
+      "eventId": "44",
+      "eventTime": "2026-12-22T14:21:26.625326938Z",
+      "eventType": "EVENT_TYPE_WORKFLOW_TASK_COMPLETED",
+      "taskId": "1049026",
+      "workflowTaskCompletedEventAttributes": {
+        "scheduledEventId": "42",
+        "startedEventId": "43",
+        "identity": "1@fb6d74ec301f@",
+        "workerVersion": {
+          "buildId": "5620b591df2b8b0c344058d6508410e4"
+        },
+        "sdkMetadata": {},
+        "meteringMetadata": {}
+      }
+    },
+    {
+      "eventId": "45",
+      "eventTime": "2026-12-22T14:21:26.625351334Z",
+      "eventType": "EVENT_TYPE_WORKFLOW_EXECUTION_COMPLETED",
+      "taskId": "1049027",
+      "workflowExecutionCompletedEventAttributes": {
+        "result": {
+          "payloads": [
+            {
+              "metadata": {
+                "encoding": "anNvbi9wbGFpbg=="
+              },
+              "data": "eyJ3aXRoZHJhd2FsSWQiOiJDT05GLVRGWlNSUUU2MkQiLCJkZXBvc2l0SWQiOiJDT05GLVpDMjJNS1BPUjMifQ=="
+            }
+          ]
+        },
+        "workflowTaskCompletedEventId": "44"
+      }
+    }
+  ]
+}

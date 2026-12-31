@@ -3,6 +3,7 @@ package httpapi_test
 import (
 	"errors"
 	"net/http"
+	"net/url"
 	"regexp"
 	"strings"
 	"testing"
@@ -30,12 +31,12 @@ func TestANewBrowserStartsOnHappyPathWhateverOthersChose(t *testing.T) {
 func TestEachBrowserStartsItsOwnScenario(t *testing.T) {
 	a := newApp(t)
 	alice, bob := a.browser(), a.browser()
-	alice.useScenario("human_in_the_loop")
+	alice.useScenario("bug_in_workflow")
 	alice.startTransfer()
 	bob.startTransfer()
 
 	starts := a.temporal.starts()
-	if len(starts) != 2 || starts[0].WorkflowType != "AccountTransferWorkflowHumanInLoop" || starts[1].WorkflowType != "AccountTransferWorkflow" {
+	if len(starts) != 2 || starts[0].WorkflowType != "AccountTransferWorkflowRecoverableFailure" || starts[1].WorkflowType != "AccountTransferWorkflow" {
 		t.Fatalf("started %+v", starts)
 	}
 }
@@ -250,4 +251,32 @@ func sessionCookie(t *testing.T, r response) *http.Cookie {
 	}
 	t.Fatalf("no %s cookie in %v", httpapi.SessionCookie, r.header)
 	return nil
+}
+
+func TestTheTemporalUILinkShowsOnlyThatBrowsersTransfers(t *testing.T) {
+	a := newApp(t)
+	alice, bob := a.browser(), a.browser()
+	alices, bobs := alice.startTransfer(), bob.startTransfer()
+
+	prefixIn := func(b *browser) string {
+		var body map[string]string
+		b.get("/api/temporal-ui/mine").json(t, &body)
+		u, err := url.Parse(body["workflows_url"])
+		if err != nil {
+			t.Fatal(err)
+		}
+		m := regexp.MustCompile(`^WorkflowId STARTS_WITH "([^"]+)"$`).FindStringSubmatch(u.Query().Get("query"))
+		if m == nil {
+			t.Fatalf("workflows_url %q has no Workflow ID filter", body["workflows_url"])
+		}
+		return m[1]
+	}
+	alicePrefix, bobPrefix := prefixIn(alice), prefixIn(bob)
+
+	if !strings.HasPrefix(alices.WorkflowID, alicePrefix) || strings.HasPrefix(bobs.WorkflowID, alicePrefix) {
+		t.Errorf("alice's filter %q: her transfer %q, bob's %q", alicePrefix, alices.WorkflowID, bobs.WorkflowID)
+	}
+	if !strings.HasPrefix(bobs.WorkflowID, bobPrefix) || strings.HasPrefix(alices.WorkflowID, bobPrefix) {
+		t.Errorf("bob's filter %q: his transfer %q, alice's %q", bobPrefix, bobs.WorkflowID, alices.WorkflowID)
+	}
 }

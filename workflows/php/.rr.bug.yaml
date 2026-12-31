@@ -1,0 +1,28 @@
+version: "3"
+
+# One Bug in Workflow Worker, on one browser's queue. bug_workers.php starts it
+# with BANKING_BUG_QUEUE, BANKING_BUG_VERSION and BANKING_BUG_IDENTITY set;
+# worker.php reads them.
+#
+# No RPC section here: many of these processes run at once, so they can't share
+# a port. RoadRunnerLauncher gives each one its own Unix socket instead
+# (-o rpc.listen=unix://...), so an SDK call that uses RPC, such as an Activity
+# heartbeat, reaches this process and not the main Worker's RoadRunner.
+
+server:
+  command: "php worker.php"
+
+temporal:
+  address: ${TEMPORAL_ADDRESS:-localhost:7233}
+  namespace: ${TEMPORAL_NAMESPACE:-default}
+  # One browser's transfers: a small sticky cache.
+  cache_size: 10
+  activities:
+    num_workers: 2
+
+logs:
+  level: warn
+  mode: production
+
+endure:
+  grace_period: 7s

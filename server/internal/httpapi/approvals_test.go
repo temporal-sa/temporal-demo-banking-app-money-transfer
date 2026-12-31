@@ -133,7 +133,7 @@ func TestAnotherBrowsersDecisionIsA404(t *testing.T) {
 	}
 }
 
-func TestDenyClearsTheApprovalWithoutASignal(t *testing.T) {
+func TestDenySignalsTheWorkflowToStop(t *testing.T) {
 	a := newApp(t)
 	b := a.browser()
 	b.useScenario("human_in_the_loop")
@@ -154,14 +154,14 @@ func TestDenyClearsTheApprovalWithoutASignal(t *testing.T) {
 	if got := step(t, e); got != "approval_wait/failed" {
 		t.Errorf("stream got %s, want approval_wait/failed", got)
 	}
-	if got := detail(t, e); got != "Transfer denied — the Workflow fails with ApprovalTimeout when the approval window closes" {
+	if got := detail(t, e); got != "Transfer denied by bank operations" {
 		t.Errorf("detail = %q", got)
 	}
 	if done := s.next(); done.name != "transfer_complete" || !strings.Contains(done.data, `"failed"`) {
 		t.Errorf("after the denial the stream got %s %s, want transfer_complete failed", done.name, done.data)
 	}
-	if got := a.temporal.sent(); len(got) != 0 {
-		t.Errorf("Signals sent = %+v, want none: the Workflow times out", got)
+	if got := a.temporal.sent(); len(got) != 1 || got[0] != (signal{transfer.WorkflowID, "denyTransfer"}) {
+		t.Errorf("Signals sent = %+v, want one denyTransfer to %s", got, transfer.WorkflowID)
 	}
 	if got := b.pendingApprovals(); len(got) != 0 {
 		t.Errorf("pending approvals after deny = %+v, want none", got)
@@ -235,8 +235,10 @@ func TestAFailedSignalLeavesTheApprovalPending(t *testing.T) {
 	a.registerApproval(transfer.WorkflowID)
 	a.temporal.failSignals(errors.New("Temporal is unreachable"))
 
-	if r := b.post("/api/bank/approve/"+transfer.TransferID, nil); r.status != 500 {
-		t.Errorf("approve with a failing Signal: %d, want 500", r.status)
+	for _, decision := range []string{"approve", "deny"} {
+		if r := b.post("/api/bank/"+decision+"/"+transfer.TransferID, nil); r.status != 500 {
+			t.Errorf("%s with a failing Signal: %d, want 500", decision, r.status)
+		}
 	}
 	if got := b.pendingApprovals(); len(got) != 1 {
 		t.Errorf("pending approvals = %+v, want the transfer still pending", got)

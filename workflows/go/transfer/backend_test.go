@@ -36,10 +36,10 @@ func TestConsecutiveCallbacksReuseOneConnection(t *testing.T) {
 	})
 	backend := NewBackendClient(server.URL, nil)
 
-	backend.Emit("transfer-1", Event{Step: "validate", Status: "running"})
-	backend.RegisterApproval("transfer-1", Input{Amount: 10, FromAccount: "a", ToAccount: "b"})
-	backend.RemoveApproval("transfer-1")
-	backend.Emit("transfer-1", Event{Step: "validate", Status: "completed"})
+	backend.Emit(t.Context(), "transfer-1", Event{Step: "validate", Status: "running"})
+	backend.RegisterApproval(t.Context(), "transfer-1", TransferInput{Amount: 10, FromAccount: "a", ToAccount: "b"})
+	backend.RemoveApproval(t.Context(), "transfer-1")
+	backend.Emit(t.Context(), "transfer-1", Event{Step: "validate", Status: "completed"})
 
 	if got := connections.Load(); got != 1 {
 		t.Fatalf("four consecutive callbacks opened %d connections, want 1", got)
@@ -69,7 +69,7 @@ func TestConcurrentCallbacksKeepTheirConnectionsIdle(t *testing.T) {
 			done.Add(1)
 			go func() {
 				defer done.Done()
-				backend.Emit("transfer-1", Event{Step: "withdraw", Status: "running"})
+				backend.Emit(t.Context(), "transfer-1", Event{Step: "withdraw", Status: "running"})
 			}()
 		}
 		done.Wait()
@@ -87,5 +87,34 @@ func TestConcurrentCallbacksKeepTheirConnectionsIdle(t *testing.T) {
 
 	if got := connections.Load(); got != burst {
 		t.Fatalf("two bursts of %d callbacks opened %d connections, want %d", burst, got, burst)
+	}
+}
+
+func TestBugQueuesReadsTheAPIsList(t *testing.T) {
+	server, _ := newCountingServer(t, func(w http.ResponseWriter, r *http.Request) {
+		if r.URL.Path != "/api/internal/bug-queues" {
+			http.NotFound(w, r)
+			return
+		}
+		_, _ = w.Write([]byte(`[{"task_queue":"MoneyTransfer-bug-a1","version":"v2","workflow_id":"x"}]`))
+	})
+
+	queues, err := NewBackendClient(server.URL, nil).BugQueues(t.Context())
+
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(queues) != 1 || queues[0] != (BugQueue{TaskQueue: "MoneyTransfer-bug-a1", Version: "v2"}) {
+		t.Errorf("queues = %+v", queues)
+	}
+}
+
+func TestBugQueuesFailsOnAnErrorStatus(t *testing.T) {
+	server, _ := newCountingServer(t, func(w http.ResponseWriter, r *http.Request) {
+		http.Error(w, "restarting", http.StatusServiceUnavailable)
+	})
+
+	if _, err := NewBackendClient(server.URL, nil).BugQueues(t.Context()); err == nil {
+		t.Error("a 503 gave no error, so the manager would stop every Worker")
 	}
 }

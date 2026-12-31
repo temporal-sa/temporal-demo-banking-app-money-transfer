@@ -2,109 +2,121 @@
 
 declare(strict_types=1);
 
+namespace Banking;
+
 use Temporal\Activity;
-use Temporal\Activity\ActivityInterface;
-use Temporal\Activity\ActivityMethod;
 use Temporal\Exception\Failure\ApplicationFailure;
 
-#[ActivityInterface(prefix: 'TransferActivities.')]
-class TransferActivities
+/**
+ * The money transfer Activities. They call the bank, and report each step to
+ * the app's server so the browser can show it.
+ *
+ * The Worker registers one instance, so every Activity in a worker process
+ * shares the same API and bank clients and their open connections.
+ */
+class TransferActivities implements TransferActivitiesInterface
 {
-    private const API_DOWNTIME = 'AccountTransferWorkflowAPIDowntime';
-    private const INVALID_ACCOUNT = 'AccountTransferWorkflowInvalidAccount';
-    private const EVENT_MAX_ATTEMPTS = 10;
+    /**
+     * The attempt count the browser shows next to a retrying step. Activities
+     * themselves have no attempt limit.
+     */
+    public const EVENT_MAX_ATTEMPTS = 10;
 
-    public function __construct(private readonly BackendClient $backend) {}
+    public function __construct(
+        private readonly BackendClient $backend,
+        private readonly BankClient $bank,
+    ) {}
 
-    #[ActivityMethod]
-    public function validate(array $input): string
+    public function validate(array $input): void
     {
         $id = $this->workflowId();
         $this->backend->emit($id, 'validate', 'running');
-        sleep(1);
+        $this->pause(1);
         $this->backend->emit(
             $id,
             'validate',
             'completed',
             detail: "Validated: {$input['fromAccount']} -> {$input['toAccount']}",
         );
-        return 'SUCCESS';
     }
 
-    #[ActivityMethod]
-    public function withdraw(string $idempotencyKey, float $amount, string $workflowType): string
+    public function withdraw(array $request): array
     {
         $id = $this->workflowId();
-        $attempt = Activity::getInfo()->attempt;
-        $this->backend->emit($id, 'withdraw', 'running', attempt: $attempt, maxAttempts: self::EVENT_MAX_ATTEMPTS);
-
-        if ($this->simulateExternalOperation(1000, $workflowType, $attempt) === self::API_DOWNTIME) {
-            $this->backend->emit(
-                $id,
-                'withdraw',
-                'retrying',
-                attempt: $attempt,
-                maxAttempts: self::EVENT_MAX_ATTEMPTS,
-                error: 'Withdraw API unavailable',
-            );
-            throw new ApplicationFailure('Withdraw activity failed, API unavailable', 'ApiUnavailable', false);
+        $attempt = $this->attempt();
+        $this->backend->emit($id, 'withdraw', 'running', $attempt, self::EVENT_MAX_ATTEMPTS);
+        try {
+            $confirmationId = $this->bank->withdraw($id, $request, $attempt);
+        } catch (BankError $e) {
+            throw $this->failed($id, 'withdraw', $attempt, $e);
         }
-
-        $this->backend->emit($id, 'withdraw', 'completed', detail: sprintf('Withdrawn $%.2f', $amount));
-        return 'SUCCESS';
+        $this->backend->emit(
+            $id,
+            'withdraw',
+            'completed',
+            detail: \sprintf('Withdrawn $%.2f (%s)', $request['amount'], $confirmationId),
+        );
+        return ['confirmationId' => $confirmationId];
     }
 
-    #[ActivityMethod]
-    public function deposit(string $idempotencyKey, float $amount, string $workflowType): array
+    public function deposit(array $request): array
     {
         $id = $this->workflowId();
-        $attempt = Activity::getInfo()->attempt;
-        $this->backend->emit($id, 'deposit', 'running', attempt: $attempt, maxAttempts: self::EVENT_MAX_ATTEMPTS);
-
-        if ($this->simulateExternalOperation(1000, $workflowType, $attempt) === self::INVALID_ACCOUNT) {
-            $this->backend->emit($id, 'deposit', 'failed', error: 'Account is invalid');
-            // Retrying can't fix a bad account, so the Workflow compensates at once.
-            throw new ApplicationFailure('Deposit activity failed, account is invalid', 'InvalidAccount', true);
+        $attempt = $this->attempt();
+        $this->backend->emit($id, 'deposit', 'running', $attempt, self::EVENT_MAX_ATTEMPTS);
+        try {
+            $confirmationId = $this->bank->deposit($id, $request, $attempt);
+        } catch (BankError $e) {
+            throw $this->failed($id, 'deposit', $attempt, $e);
         }
-
-        $this->backend->emit($id, 'deposit', 'completed', detail: sprintf('Deposited $%.2f', $amount));
-        return ['chargeId' => 'example-transfer-id'];
+        $this->backend->emit(
+            $id,
+            'deposit',
+            'completed',
+            detail: \sprintf('Deposited $%.2f (%s)', $request['amount'], $confirmationId),
+        );
+        return ['confirmationId' => $confirmationId];
     }
 
-    #[ActivityMethod]
-    public function sendNotification(): string
+    public function undoWithdraw(array $withdrawal): array
     {
-        sleep(1);
+        $id = $this->workflowId();
+        $attempt = $this->attempt();
+        $withdrawalId = (string) $withdrawal['confirmationId'];
+        $this->backend->emit($id, 'undo_withdraw', 'running');
+        try {
+            $confirmationId = $this->bank->undoWithdraw($id, $withdrawalId, $attempt);
+        } catch (BankError $e) {
+            throw $this->failed($id, 'undo_withdraw', $attempt, $e);
+        }
+        $this->backend->emit(
+            $id,
+            'undo_withdraw',
+            'completed',
+            detail: "Withdrawal {$withdrawalId} reversed ({$confirmationId})",
+        );
+        return ['confirmationId' => $confirmationId];
+    }
+
+    public function sendNotification(array $result): void
+    {
+        $this->pause(1);
         $this->backend->emit(
             $this->workflowId(),
             'send_notification_success',
             'completed',
-            detail: 'Customer notified: Transfer completed successfully!',
+            detail: "Customer notified: Transfer completed successfully! Confirmation {$result['depositId']}",
         );
-        return 'SUCCESS';
     }
 
-    #[ActivityMethod]
-    public function undoWithdraw(float $amount): bool
-    {
-        $id = $this->workflowId();
-        $this->backend->emit($id, 'undo_withdraw', 'running');
-        sleep(1);
-        $this->backend->emit($id, 'undo_withdraw', 'completed', detail: sprintf('Withdrawal reversed: $%.2f', $amount));
-        return true;
-    }
-
-    #[ActivityMethod]
-    public function registerApproval(array $input): string
+    public function registerApproval(array $input): void
     {
         $id = $this->workflowId();
         $this->backend->emit($id, 'approval_wait', 'running', detail: 'Awaiting bank employee approval...');
         $this->backend->registerApproval($id, $input);
-        return 'SUCCESS';
     }
 
-    #[ActivityMethod]
-    public function removeApproval(): string
+    public function removeApproval(): void
     {
         $id = $this->workflowId();
         $this->backend->removeApproval($id);
@@ -114,18 +126,46 @@ class TransferActivities
             'failed',
             detail: 'Approval timed out — transfer denied automatically',
         );
-        return 'SUCCESS';
     }
 
-    private function workflowId(): string
+    /** The transfer's Workflow ID, which every callback to the API carries. */
+    protected function workflowId(): string
     {
-        return Activity::getInfo()->workflowExecution->getID();
+        $id = (string) Activity::getInfo()->workflowExecution?->getID();
+        if ($id === '') {
+            throw Failures::plain(
+                new ApplicationFailure('These Activities run only from a transfer Workflow', 'NoWorkflow', true),
+            );
+        }
+        return $id;
     }
 
-    /** Stands in for a call to the bank. Each attempt is faster than the last, and the fifth one always works. */
-    private function simulateExternalOperation(int $ms, string $workflowType, int $attempt): string
+    protected function attempt(): int
     {
-        usleep(intdiv($ms * 1000, $attempt));
-        return $attempt < 5 ? $workflowType : 'NoError';
+        return Activity::getInfo()->attempt;
+    }
+
+    /**
+     * Stands in for work that takes a while. A Workflow cancel doesn't reach
+     * these Activities, because they don't heartbeat.
+     */
+    protected function pause(int $seconds): void
+    {
+        \sleep($seconds);
+    }
+
+    /**
+     * Reports the bank's refusal to the browser and turns it into an Activity
+     * failure. Temporal retries a 5xx, such as an outage, and doesn't retry a
+     * 4xx, such as an invalid account, so the Workflow can undo what's done.
+     */
+    private function failed(string $id, string $step, int $attempt, BankError $e): ApplicationFailure
+    {
+        if (!$e->retryable()) {
+            $this->backend->emit($id, $step, 'failed', error: $e->getMessage());
+            return Failures::plain(new ApplicationFailure($e->getMessage(), 'BankRejected', true));
+        }
+        $this->backend->emit($id, $step, 'retrying', $attempt, self::EVENT_MAX_ATTEMPTS, $e->getMessage());
+        return Failures::plain(new ApplicationFailure($e->getMessage(), 'BankUnavailable', false));
     }
 }

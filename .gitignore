@@ -18,6 +18,7 @@ temporal.db
 # IDE
 .idea/
 .vscode/
+.zed/
 *.swp
 *.swo
 *~
@@ -30,6 +31,7 @@ Thumbs.db
 .env
 .env.local
 cloud.env
+ide.env
 *.pem
 *.key
 

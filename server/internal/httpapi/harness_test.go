@@ -91,6 +91,7 @@ func testConfig() config.Config {
 		panic(err)
 	}
 	cfg.StreamIdleTimeout = 5 * time.Second
+	cfg.BankDelay = 0
 	return cfg
 }
 

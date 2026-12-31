@@ -1,1 +1,4 @@
 vendor/
+.phpunit.cache/
+# Temporal's test server, which the tests start; see docker/worker-php.Dockerfile.
+temporal-test-server

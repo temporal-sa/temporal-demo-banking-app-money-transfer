@@ -36,6 +36,11 @@ type Config struct {
 	// so a stuck Bug in Workflow transfer doesn't stay Running forever
 	// (BANKING_WORKFLOW_EXECUTION_TIMEOUT, a Go duration, default 5m).
 	WorkflowExecutionTimeout time.Duration
+	// WorkflowTaskTimeout is how long a Worker may take on one Workflow Task
+	// before Temporal hands it out again (BANKING_WORKFLOW_TASK_TIMEOUT, a Go
+	// duration, at most 2m; default 0, which keeps Temporal's 10s). make ide sets
+	// 2m, so you can pause at a breakpoint in Workflow code.
+	WorkflowTaskTimeout time.Duration
 
 	// TemporalUIURL is the Temporal UI the app links to (TEMPORAL_UI_URL; else
 	// Temporal Cloud's UI for a tmprl.cloud address, else the local dev server's).
@@ -50,6 +55,10 @@ type Config struct {
 	// StreamKeepAlive is how often an idle stream sends a comment, so proxies
 	// don't close it (default 15s).
 	StreamKeepAlive time.Duration
+
+	// BankDelay is how long the fake bank waits before it answers a withdraw
+	// or deposit, so each step is visible in the demo (default 1s).
+	BankDelay time.Duration
 
 	// Sessions bound the memory browser sessions use: SessionTTL evicts a
 	// session, with its transfers and streams, once it has had no request for
@@ -103,6 +112,11 @@ type Limits struct {
 	MaxOpenTransfersPerSession int
 	MaxOpenTransfers           int
 
+	// MaxBugWorkers caps the browsers running Bug in Workflow at once
+	// (BANKING_MAX_BUG_WORKERS, default 10). Each one is a Worker, with its
+	// own threads, in every Worker process.
+	MaxBugWorkers int
+
 	// TrustedProxies are the TCP peers whose X-Forwarded-For is believed
 	// (BANKING_TRUSTED_PROXIES, comma-separated IPs or CIDRs, default none).
 	// Behind a trusted peer the client IP is the rightmost X-Forwarded-For
@@ -148,9 +162,13 @@ func Load(getenv func(string) string) (Config, error) {
 		InternalAddr:    env("BANKING_INTERNAL_ADDR", ":8001"),
 		TaskQueue:       env("TEMPORAL_TASK_QUEUE", DefaultTaskQueue),
 		StreamKeepAlive: 15 * time.Second,
+		BankDelay:       time.Second,
 	}
 	var err error
 	if cfg.WorkflowExecutionTimeout, err = duration("BANKING_WORKFLOW_EXECUTION_TIMEOUT", 5*time.Minute); err != nil {
+		return Config{}, err
+	}
+	if cfg.WorkflowTaskTimeout, err = duration("BANKING_WORKFLOW_TASK_TIMEOUT", 0); err != nil {
 		return Config{}, err
 	}
 	if cfg.StreamIdleTimeout, err = duration("BANKING_STREAM_IDLE_TIMEOUT", 5*time.Minute); err != nil {
@@ -224,6 +242,7 @@ func loadLimits(env func(name, fallback string) string) (Limits, error) {
 		MaxAmount:                  number("BANKING_MAX_TRANSFER_AMOUNT", 1_000_000),
 		MaxOpenTransfersPerSession: count("BANKING_MAX_OPEN_TRANSFERS_PER_SESSION", 3),
 		MaxOpenTransfers:           count("BANKING_MAX_OPEN_TRANSFERS", 300),
+		MaxBugWorkers:              count("BANKING_MAX_BUG_WORKERS", 10),
 	}
 	if len(errs) == 0 && l.MinAmount > l.MaxAmount {
 		errs = append(errs, fmt.Errorf("BANKING_MIN_TRANSFER_AMOUNT (%v) is above BANKING_MAX_TRANSFER_AMOUNT (%v)", l.MinAmount, l.MaxAmount))
@@ -256,6 +275,12 @@ func defaultUIURL(hostPort string) string {
 // NamespaceURL links to the Namespace's Workflow list in the Temporal UI.
 func (c Config) NamespaceURL() string {
 	return c.TemporalUIURL + "/namespaces/" + url.PathEscape(c.TemporalUINamespace) + "/workflows"
+}
+
+// WorkflowListURL links to the Namespace's Workflow list in the Temporal UI,
+// filtered by a List Filter query.
+func (c Config) WorkflowListURL(query string) string {
+	return c.NamespaceURL() + "?query=" + url.QueryEscape(query)
 }
 
 // WorkflowURL links to one Workflow run's timeline in the Temporal UI, or to the

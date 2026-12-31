@@ -1,0 +1,3 @@
+max_width = 120
+# Put anything that fits in 120 characters on one line.
+use_small_heuristics = "Max"

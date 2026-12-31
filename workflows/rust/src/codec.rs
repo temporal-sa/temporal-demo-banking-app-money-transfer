@@ -26,9 +26,7 @@ pub struct EncryptionCodec {
 
 impl EncryptionCodec {
     pub fn new() -> Self {
-        Self {
-            cipher: Aes256Gcm::new(Key::<Aes256Gcm>::from_slice(KEY)),
-        }
+        Self { cipher: Aes256Gcm::new(Key::<Aes256Gcm>::from_slice(KEY)) }
     }
 
     pub fn enabled() -> bool {
@@ -65,11 +63,15 @@ impl EncryptionCodec {
             return Err(failure("Encrypted payload is too short"));
         }
         let (nonce, body) = payload.data.split_at(NONCE_BYTES);
-        let plain = self
-            .cipher
-            .decrypt(Nonce::from_slice(nonce), body)
-            .map_err(|_| failure("Unable to decrypt a payload"))?;
+        let plain =
+            self.cipher.decrypt(Nonce::from_slice(nonce), body).map_err(|_| failure("Unable to decrypt a payload"))?;
         Payload::decode(plain.as_slice()).map_err(|_| failure("Decrypted payload is invalid"))
+    }
+}
+
+impl Default for EncryptionCodec {
+    fn default() -> Self {
+        Self::new()
     }
 }
 

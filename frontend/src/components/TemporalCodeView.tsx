@@ -1,16 +1,22 @@
-import { useEffect, useRef, type KeyboardEvent, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { workflowSnippets } from '../data/workflowCode'
 import { PaneCollapseButton } from '../kit'
 import { stepState } from '../transferSteps'
-import type { CodeLanguage, TransferEvent } from '../types'
+import type { CodeLanguage, TransferEvent, TransferScenario } from '../types'
 
 interface TemporalCodeViewProps {
   events: TransferEvent[]
+  scenario: TransferScenario
   language: CodeLanguage
   onLanguageChange: (language: CodeLanguage) => void
 }
 
 const LANGUAGES = Object.keys(workflowSnippets) as CodeLanguage[]
+
+/** The steps each scenario is about, so their folds start open. */
+const SCENARIO_STEPS: Partial<Record<TransferScenario, string[]>> = {
+  human_in_the_loop: ['approval_wait'],
+}
 
 interface Syntax {
   comment: string
@@ -39,13 +45,13 @@ const SYNTAX: Record<CodeLanguage, Syntax> = {
     builtins: new Set([
       'workflow', 'AccountTransferActivities', 'ApplicationError', 'RuntimeError', 'Exception',
       'TransferInput', 'TransferOutput', 'DepositResponse', 'timedelta', 'asyncio', 'TimeoutError',
-      'Sequence', 'RawValue', 'Any',
+      'Sequence', 'RawValue', 'Any', 'BankRequest',
     ]),
     methods: new Set([
       'execute_activity', 'wait_condition', 'defn', 'run', 'uuid4', 'payload_converter', 'info',
       'from_payload',
     ]),
-    domain: new Set([...ACTIVITY_NAMES, 'updateProgress', 'updateProgressStatus']),
+    domain: new Set([...ACTIVITY_NAMES, 'execute_activity', 'execute_activity_no_arg', 'updateProgress', 'updateProgressStatus']),
   },
   go: {
     comment: '//',
@@ -70,7 +76,7 @@ const SYNTAX: Record<CodeLanguage, Syntax> = {
     constants: new Set(['true', 'false', 'null', 'undefined']),
     builtins: new Set([
       'Promise', 'ApplicationFailure', 'ActivityFailure', 'Error', 'ReturnType', 'TransferInput',
-      'TransferOutput',
+      'TransferOutput', 'BankRequest',
     ]),
     methods: new Set([
       'proxyActivities', 'condition', 'nonRetryable', 'workflowInfo', 'uuid4', 'createActivities',
@@ -86,8 +92,9 @@ const SYNTAX: Record<CodeLanguage, Syntax> = {
     constants: new Set(['true', 'false', 'null', 'this']),
     builtins: new Set([
       'Workflow', 'ActivityOptions', 'RetryOptions', 'Duration', 'ActivityFailure',
-      'ApplicationFailure', 'DynamicWorkflow', 'EncodedValues', 'IllegalStateException', 'Object',
+      'ApplicationFailure', 'Boolean', 'DynamicWorkflow', 'EncodedValues', 'IllegalStateException', 'Object',
       'String', 'TransferActivities', 'TransferInput', 'TransferOutput', 'TransferMessages',
+      'BankRequest',
     ]),
     methods: new Set([
       'newActivityStub', 'newBuilder', 'setStartToCloseTimeout', 'setRetryOptions',
@@ -106,14 +113,14 @@ const SYNTAX: Record<CodeLanguage, Syntax> = {
     builtins: new Set([
       'Workflow', 'WorkflowRun', 'Task', 'TimeSpan', 'ActivityOptions', 'ActivityFailureException',
       'ApplicationFailureException', 'InvalidOperationException', 'IRawValue', 'TransferActivities',
-      'TransferInput', 'TransferOutput',
+      'TransferInput', 'TransferOutput', 'BankRequest', 'Func', 'Expression',
     ]),
     methods: new Set([
       'ExecuteActivityAsync', 'WaitConditionAsync', 'FromSeconds', 'NewGuid', 'ToValue',
       'StartToCloseTimeout', 'RetryPolicy', 'InitialInterval', 'BackoffCoefficient',
       'MaximumInterval',
     ]),
-    domain: new Set([...ACTIVITY_NAMES, 'RunAsync', 'UpdateProgressAsync']),
+    domain: new Set([...ACTIVITY_NAMES, 'ExecuteActivity', 'RunAsync', 'UpdateProgressAsync']),
   },
   ruby: {
     comment: '#',
@@ -121,13 +128,13 @@ const SYNTAX: Record<CodeLanguage, Syntax> = {
     constants: new Set(['true', 'false', 'nil', 'self']),
     builtins: new Set([
       'Temporalio', 'Workflow', 'Definition', 'RetryPolicy', 'Activities', 'ApplicationError',
-      'Timeout', 'Error', 'ActivityError',
+      'Timeout', 'Error', 'ActivityError', 'BankRequest',
     ]),
     methods: new Set([
       'execute_activity', 'wait_condition', 'timeout', 'workflow_dynamic', 'workflow_raw_args',
       'new', 'merge', 'payload_converter', 'from_payload', 'uuid',
     ]),
-    domain: new Set([...ACTIVITY_NAMES, 'execute', 'update_progress']),
+    domain: new Set([...ACTIVITY_NAMES, 'execute_activity', 'execute', 'update_progress']),
   },
   php: {
     comment: '//',
@@ -138,7 +145,7 @@ const SYNTAX: Record<CodeLanguage, Syntax> = {
     constants: new Set(['true', 'false', 'null', 'this']),
     builtins: new Set([
       'Workflow', 'ActivityOptions', 'RetryOptions', 'TransferActivities', 'ActivityFailure',
-      'ApplicationFailure', 'Error',
+      'ApplicationFailure', 'Error', 'BankRequest',
     ]),
     methods: new Set([
       'newActivityStub', 'withStartToCloseTimeout', 'withRetryOptions', 'withInitialInterval',
@@ -155,13 +162,14 @@ const SYNTAX: Record<CodeLanguage, Syntax> = {
     builtins: new Set([
       'WorkflowContext', 'WorkflowResult', 'ActivityOptions', 'RetryPolicy', 'Duration',
       'temporalio_sdk', 'workflows', 'TransferActivities', 'ApplicationFailure', 'TransferInput', 'TransferOutput', 'Transfer',
+      'BankRequest',
     ]),
     methods: new Set([
       'execute_activity', 'wait_condition', 'timer', 'uuid4', 'with_start_to_close_timeout',
       'retry_policy', 'builder', 'initial_interval', 'backoff_coefficient', 'maximum_interval',
       'build', 'from_secs', 'type_name', 'non_retryable', 'into', 'clone',
     ]),
-    domain: new Set([...ACTIVITY_NAMES, 'account_transfer', 'activity_options', 'update_progress']),
+    domain: new Set([...ACTIVITY_NAMES, 'execute_activity', 'account_transfer', 'activity_options', 'update_progress']),
   },
 }
 
@@ -252,21 +260,55 @@ function tokenizeLine(text: string, syntax: Syntax): ReactNode[] {
   return parts
 }
 
-export function TemporalCodeView({ events, language, onLanguageChange }: TemporalCodeViewProps) {
-  const code = workflowSnippets[language]
+export function TemporalCodeView({ events, scenario, language, onLanguageChange }: TemporalCodeViewProps) {
+  const snippet = workflowSnippets[language]
+  const code =
+    scenario === 'bug_in_workflow' && snippet.bugLines ? { ...snippet, lines: snippet.bugLines } : snippet
   const approxLineCount = Math.round(code.lines.filter((line) => !line.isBlank).length / 10) * 10
   const preRef = useRef<HTMLPreElement>(null)
   const tabRefs = useRef<(HTMLButtonElement | null)[]>([])
+  // Folds the presenter opened or closed, by language and fold; the rest follow the transfer.
+  const [toggled, setToggled] = useState<Record<string, boolean>>({})
 
   // The step that moved most recently is the one the Workflow is on, except that
   // a wait stays lit until it clears, whatever else reports in meanwhile.
   const waiting = stepState('approval_wait', events).status === 'waiting'
   const currentStep = waiting ? 'approval_wait' : events.at(-1)?.step
-  const currentStatus = currentStep ? stepState(currentStep, events).status : undefined
+  const current = currentStep ? stepState(currentStep, events) : undefined
+  const currentStatus = current?.status
+  // A step is retrying from its first failure until it completes or fails for good,
+  // including while a later attempt runs. The Retry Policy comment is lit meanwhile.
+  const retrying =
+    currentStatus === 'retrying' || (currentStatus === 'active' && (current?.last?.attempt ?? 1) > 1)
+  // Bug in Workflow: once the fixed Worker is deployed, show the lines the fix removed.
+  const fixDeployed = scenario === 'bug_in_workflow' && events.some((e) => e.step === 'deploy_fix')
 
+  // A presenter's open or close lasts for this transfer only: a new transfer or
+  // scenario goes back to the default.
+  const run = `${scenario}:${events[0]?.transfer_id ?? ''}`
+  // By default a fold is open when its lines matter to this scenario or transfer:
+  // one of its steps has reported, the scenario is about that step, or it holds
+  // the Retry Policy comment while a step is retrying.
+  const opensByDefault = (fold: string) =>
+    code.lines.some(
+      (line) =>
+        line.fold === fold &&
+        ((retrying && line.retryPolicy) ||
+          (line.step !== undefined &&
+            (events.some((e) => e.step === line.step) || SCENARIO_STEPS[scenario]?.includes(line.step))))
+    )
+  const isOpen = (fold: string) => toggled[`${run}:${language}:${fold}`] ?? opensByDefault(fold)
+  const toggle = (fold: string) =>
+    setToggled((prev) => ({ ...prev, [`${run}:${language}:${fold}`]: !isOpen(fold) }))
+
+  // Scroll to the lit step, or, once a step starts retrying, to the Retry Policy
+  // comment, where it stays while later attempts run.
   useEffect(() => {
-    preRef.current?.querySelector('.ln.hl')?.scrollIntoView({ block: 'center', behavior: 'smooth' })
-  }, [currentStep, currentStatus, language])
+    const target = retrying
+      ? preRef.current?.querySelector('.ln.retry-note')
+      : preRef.current?.querySelector('.ln.hl')
+    target?.scrollIntoView({ block: retrying ? 'start' : 'center', behavior: 'smooth' })
+  }, [currentStep, currentStatus, retrying, language])
 
   const onTabKey = (event: KeyboardEvent<HTMLDivElement>) => {
     const i = LANGUAGES.indexOf(language)
@@ -282,7 +324,7 @@ export function TemporalCodeView({ events, language, onLanguageChange }: Tempora
     <div className="h-full flex flex-col">
       <div className="card-head pane-head">
         <div>
-          <p className="eyebrow">{code.label} · simplified excerpt</p>
+          <p className="eyebrow">{code.label}</p>
           <h2 className="heading">Workflow code</h2>
         </div>
         <PaneCollapseButton />
@@ -297,9 +339,47 @@ export function TemporalCodeView({ events, language, onLanguageChange }: Tempora
         aria-label={`Money transfer Workflow, ${code.label}`}
       >
         {code.lines.map((line, i) => {
+          if (line.fold && !isOpen(line.fold)) return null
           const lit = currentStep !== undefined && line.step === currentStep
+          // Number each line by its place in the excerpt, so hidden lines leave a gap.
+          const number = { counterSet: `line ${i}` }
+          if (line.retryPolicy) {
+            return (
+              <span
+                key={i}
+                className={retrying ? 'ln hl retry-note' : 'ln retry-note'}
+                data-status={retrying ? 'retrying' : undefined}
+                style={number}
+              >
+                {tokenizeLine(line.text, SYNTAX[language])}
+              </span>
+            )
+          }
+          if (line.foldHeader) {
+            const fold = line.foldHeader
+            const open = isOpen(fold)
+            // Count this block only: the lines right after the header that belong to its fold.
+            let hidden = 0
+            while (code.lines[i + 1 + hidden]?.fold === fold) hidden++
+            return (
+              <span key={i} className="ln fold" style={number}>
+                <button type="button" className="fold-toggle" aria-expanded={open} onClick={() => toggle(fold)}>
+                  <span aria-hidden="true">{open ? '▾' : '▸'}</span>
+                  {tokenizeLine(line.text, SYNTAX[language])}
+                  {!open && <span className="fold-count"> … {hidden} lines</span>}
+                </button>
+              </span>
+            )
+          }
+          if (fixDeployed && line.removedByFix) {
+            return (
+              <span key={i} className="ln removed" style={number} title="Removed by the fix in Worker v2">
+                {tokenizeLine(line.text, SYNTAX[language])}
+              </span>
+            )
+          }
           return (
-            <span key={i} className={lit ? 'ln hl' : 'ln'} data-status={lit ? currentStatus : undefined}>
+            <span key={i} className={lit ? 'ln hl' : 'ln'} data-status={lit ? currentStatus : undefined} style={number}>
               {line.isBlank ? '' : tokenizeLine(line.text, SYNTAX[language])}
             </span>
           )

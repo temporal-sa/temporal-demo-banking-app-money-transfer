@@ -1,19 +1,20 @@
 import type { Status } from '../kit'
 import { stepState } from '../transferSteps'
-import type { Settings, TransferEvent } from '../types'
+import type { TransferEvent } from '../types'
 import { Icon, type IconName } from './Icon'
 
 interface TransferTrackerProps {
   events: TransferEvent[]
   finalStatus: string | null
-  settings: Settings
   onNewTransfer: () => void
 }
 
-const PHASES: { key: string; label: string; icon: IconName; scenario?: Settings['scenario'] }[] = [
+// The approval phase shows only for a transfer that asked for approval (over the
+// approval limit), and comes before the withdrawal, as in the Workflow.
+const PHASES: { key: string; label: string; icon: IconName; onlyIfReported?: boolean }[] = [
   { key: 'validate', label: 'Validated', icon: 'validate' },
+  { key: 'approval_wait', label: 'Approval', icon: 'user', onlyIfReported: true },
   { key: 'withdraw', label: 'Funds withdrawn', icon: 'withdraw' },
-  { key: 'approval_wait', label: 'Approval', icon: 'user', scenario: 'human_in_the_loop' },
   { key: 'deposit', label: 'Deposited', icon: 'deposit' },
   { key: 'send_notification_success', label: 'Complete', icon: 'bell' },
 ]
@@ -36,7 +37,7 @@ function heroFor(finalStatus: string | null, events: TransferEvent[]): Hero {
     return { status: 'failed', icon: 'clock', title: 'Transfer timed out', subtitle: "It didn't finish in time. Please try again." }
   }
   if (finalStatus === 'failed' && stepState('approval_wait', events).status === 'failed') {
-    return { status: 'failed', icon: 'user', title: 'Transfer not approved', subtitle: "A bank employee didn't approve this transfer in time." }
+    return { status: 'failed', icon: 'user', title: 'Transfer not approved', subtitle: "A bank employee didn't approve this transfer. No money moved." }
   }
   if (finalStatus !== null) {
     return { status: 'failed', icon: 'alert', title: 'Transfer failed', subtitle: "We couldn't complete this transfer. Please try again." }
@@ -58,13 +59,12 @@ const PHASE_MARK: Partial<Record<Status, IconName>> = { completed: 'check', fail
 export function TransferTracker({
   events,
   finalStatus,
-  settings,
   onNewTransfer,
 }: TransferTrackerProps) {
   const isComplete = finalStatus === 'completed'
   const isDone = finalStatus !== null
 
-  const visiblePhases = PHASES.filter((p) => !p.scenario || p.scenario === settings.scenario)
+  const visiblePhases = PHASES.filter((p) => !p.onlyIfReported || events.some((e) => e.step === p.key))
   const statuses = visiblePhases.map((p) => stepState(p.key, events).status)
   const hero = heroFor(finalStatus, events)
 

@@ -1,0 +1,419 @@
+{
+  "events": [
+    {
+      "eventId": "1",
+      "eventTime": "2026-12-23T01:50:25.955710349Z",
+      "eventType": "EVENT_TYPE_WORKFLOW_EXECUTION_STARTED",
+      "taskId": "1050109",
+      "workflowExecutionStartedEventAttributes": {
+        "workflowType": {
+          "name": "AccountTransferWorkflowRecoverableFailure"
+        },
+        "taskQueue": {
+          "name": "MoneyTransfer-bug-50878cdd",
+          "kind": "TASK_QUEUE_KIND_NORMAL"
+        },
+        "input": {
+          "payloads": [
+            {
+              "metadata": {
+                "encoding": "anNvbi9wbGFpbg=="
+              },
+              "data": "eyJhbW91bnQiOjEwMCwiZnJvbUFjY291bnQiOiJBQ0MtMDAxIiwidG9BY2NvdW50IjoiQUNDLTAwMiJ9"
+            }
+          ]
+        },
+        "workflowExecutionTimeout": "300s",
+        "workflowRunTimeout": "300s",
+        "workflowTaskTimeout": "10s",
+        "originalExecutionRunId": "01a2a097-b2a3-7ad4-9c48-410d4194b69f",
+        "identity": "1@de7ea8973381@",
+        "firstExecutionRunId": "01a2a097-b2a3-7ad4-9c48-410d4194b69f",
+        "attempt": 1,
+        "workflowExecutionExpirationTime": "2026-12-23T01:55:25.955Z",
+        "firstWorkflowTaskBackoff": "0s",
+        "header": {},
+        "workflowId": "transfer-MoneyTransfer-50878cdd-4922ba01-4274-414f-951b-9f1527ce238c"
+      }
+    },
+    {
+      "eventId": "2",
+      "eventTime": "2026-12-23T01:50:25.955911470Z",
+      "eventType": "EVENT_TYPE_WORKFLOW_TASK_SCHEDULED",
+      "taskId": "1050110",
+      "workflowTaskScheduledEventAttributes": {
+        "taskQueue": {
+          "name": "MoneyTransfer-bug-50878cdd",
+          "kind": "TASK_QUEUE_KIND_NORMAL"
+        },
+        "startToCloseTimeout": "10s",
+        "attempt": 1
+      }
+    },
+    {
+      "eventId": "3",
+      "eventTime": "2026-12-23T01:50:26.503687929Z",
+      "eventType": "EVENT_TYPE_WORKFLOW_TASK_STARTED",
+      "taskId": "1050124",
+      "workflowTaskStartedEventAttributes": {
+        "scheduledEventId": "2",
+        "identity": "v1-bug@16@d4c208c4f23e",
+        "requestId": "c19fe998-34f4-4fca-8ace-dece300694ce",
+        "historySizeBytes": "462",
+        "workerVersion": {
+          "buildId": "fc5cd6a78ed849d8ba0b571dcea6cd83"
+        }
+      }
+    },
+    {
+      "eventId": "4",
+      "eventTime": "2026-12-23T01:50:26.512844430Z",
+      "eventType": "EVENT_TYPE_WORKFLOW_TASK_COMPLETED",
+      "taskId": "1050136",
+      "workflowTaskCompletedEventAttributes": {
+        "scheduledEventId": "2",
+        "startedEventId": "3",
+        "identity": "v1-bug@16@d4c208c4f23e",
+        "workerVersion": {
+          "buildId": "fc5cd6a78ed849d8ba0b571dcea6cd83"
+        },
+        "sdkMetadata": {
+          "langUsedFlags": [
+            3
+          ],
+          "sdkName": "temporal-php-2",
+          "sdkVersion": "2.22.0"
+        },
+        "meteringMetadata": {}
+      }
+    },
+    {
+      "eventId": "5",
+      "eventTime": "2026-12-23T01:50:26.512856932Z",
+      "eventType": "EVENT_TYPE_MARKER_RECORDED",
+      "taskId": "1050137",
+      "markerRecordedEventAttributes": {
+        "markerName": "SideEffect",
+        "details": {
+          "data": {
+            "payloads": [
+              {
+                "metadata": {
+                  "encoding": "anNvbi9wbGFpbg=="
+                },
+                "data": "IjU3ZjI4YmYwLTk0MTEtNDIwNS1iY2YwLWRiYmIzNWY0ZmZjMiI="
+              }
+            ]
+          },
+          "side-effect-id": {
+            "payloads": [
+              {
+                "metadata": {
+                  "encoding": "anNvbi9wbGFpbg=="
+                },
+                "data": "MQ=="
+              }
+            ]
+          }
+        },
+        "workflowTaskCompletedEventId": "4"
+      }
+    },
+    {
+      "eventId": "6",
+      "eventTime": "2026-12-23T01:50:26.512861850Z",
+      "eventType": "EVENT_TYPE_ACTIVITY_TASK_SCHEDULED",
+      "taskId": "1050138",
+      "activityTaskScheduledEventAttributes": {
+        "activityId": "6",
+        "activityType": {
+          "name": "Validate"
+        },
+        "taskQueue": {
+          "name": "MoneyTransfer-bug-50878cdd",
+          "kind": "TASK_QUEUE_KIND_NORMAL"
+        },
+        "header": {},
+        "input": {
+          "payloads": [
+            {
+              "metadata": {
+                "encoding": "anNvbi9wbGFpbg=="
+              },
+              "data": "eyJhbW91bnQiOjEwMCwiZnJvbUFjY291bnQiOiJBQ0MtMDAxIiwidG9BY2NvdW50IjoiQUNDLTAwMiJ9"
+            }
+          ]
+        },
+        "scheduleToCloseTimeout": "300s",
+        "scheduleToStartTimeout": "300s",
+        "startToCloseTimeout": "5s",
+        "heartbeatTimeout": "0s",
+        "workflowTaskCompletedEventId": "4",
+        "retryPolicy": {
+          "initialInterval": "1s",
+          "backoffCoefficient": 2,
+          "maximumInterval": "100s"
+        },
+        "useWorkflowBuildId": true,
+        "priority": {}
+      }
+    },
+    {
+      "eventId": "7",
+      "eventTime": "2026-12-23T01:50:26.512870643Z",
+      "eventType": "EVENT_TYPE_ACTIVITY_TASK_STARTED",
+      "taskId": "1050148",
+      "activityTaskStartedEventAttributes": {
+        "scheduledEventId": "6",
+        "identity": "v1-bug@16@d4c208c4f23e",
+        "requestId": "ae6f70ac-c048-406c-868e-ef4bc86bd96d",
+        "attempt": 1,
+        "workerVersion": {
+          "buildId": "fc5cd6a78ed849d8ba0b571dcea6cd83"
+        }
+      }
+    },
+    {
+      "eventId": "8",
+      "eventTime": "2026-12-23T01:50:27.560115101Z",
+      "eventType": "EVENT_TYPE_ACTIVITY_TASK_COMPLETED",
+      "taskId": "1050149",
+      "activityTaskCompletedEventAttributes": {
+        "result": {
+          "payloads": [
+            {
+              "metadata": {
+                "encoding": "YmluYXJ5L251bGw="
+              }
+            }
+          ]
+        },
+        "scheduledEventId": "6",
+        "startedEventId": "7",
+        "identity": "v1-bug@16@d4c208c4f23e"
+      }
+    },
+    {
+      "eventId": "9",
+      "eventTime": "2026-12-23T01:50:27.560138022Z",
+      "eventType": "EVENT_TYPE_WORKFLOW_TASK_SCHEDULED",
+      "taskId": "1050150",
+      "workflowTaskScheduledEventAttributes": {
+        "taskQueue": {
+          "name": "d4c208c4f23e:cf20d497-d771-44d7-b7e7-b9e645a6029e",
+          "kind": "TASK_QUEUE_KIND_STICKY",
+          "normalName": "MoneyTransfer-bug-50878cdd"
+        },
+        "startToCloseTimeout": "10s",
+        "attempt": 1
+      }
+    },
+    {
+      "eventId": "10",
+      "eventTime": "2026-12-23T01:50:27.563106750Z",
+      "eventType": "EVENT_TYPE_WORKFLOW_TASK_STARTED",
+      "taskId": "1050157",
+      "workflowTaskStartedEventAttributes": {
+        "scheduledEventId": "9",
+        "identity": "v1-bug@16@d4c208c4f23e",
+        "requestId": "1a47e19a-c035-42f5-a5fe-df1ac6ea00d9",
+        "historySizeBytes": "1416",
+        "workerVersion": {
+          "buildId": "fc5cd6a78ed849d8ba0b571dcea6cd83"
+        }
+      }
+    },
+    {
+      "eventId": "11",
+      "eventTime": "2026-12-23T01:50:27.568402877Z",
+      "eventType": "EVENT_TYPE_WORKFLOW_TASK_COMPLETED",
+      "taskId": "1050167",
+      "workflowTaskCompletedEventAttributes": {
+        "scheduledEventId": "9",
+        "startedEventId": "10",
+        "identity": "v1-bug@16@d4c208c4f23e",
+        "workerVersion": {
+          "buildId": "fc5cd6a78ed849d8ba0b571dcea6cd83"
+        },
+        "sdkMetadata": {},
+        "meteringMetadata": {}
+      }
+    },
+    {
+      "eventId": "12",
+      "eventTime": "2026-12-23T01:50:27.568434049Z",
+      "eventType": "EVENT_TYPE_ACTIVITY_TASK_SCHEDULED",
+      "taskId": "1050168",
+      "activityTaskScheduledEventAttributes": {
+        "activityId": "12",
+        "activityType": {
+          "name": "Withdraw"
+        },
+        "taskQueue": {
+          "name": "MoneyTransfer-bug-50878cdd",
+          "kind": "TASK_QUEUE_KIND_NORMAL"
+        },
+        "header": {},
+        "input": {
+          "payloads": [
+            {
+              "metadata": {
+                "encoding": "anNvbi9wbGFpbg=="
+              },
+              "data": "eyJhY2NvdW50IjoiQUNDLTAwMSIsImFtb3VudCI6MTAwLCJpZGVtcG90ZW5jeUtleSI6IjU3ZjI4YmYwLTk0MTEtNDIwNS1iY2YwLWRiYmIzNWY0ZmZjMiJ9"
+            }
+          ]
+        },
+        "scheduleToCloseTimeout": "300s",
+        "scheduleToStartTimeout": "300s",
+        "startToCloseTimeout": "5s",
+        "heartbeatTimeout": "0s",
+        "workflowTaskCompletedEventId": "11",
+        "retryPolicy": {
+          "initialInterval": "1s",
+          "backoffCoefficient": 2,
+          "maximumInterval": "100s"
+        },
+        "useWorkflowBuildId": true,
+        "priority": {}
+      }
+    },
+    {
+      "eventId": "13",
+      "eventTime": "2026-12-23T01:50:27.568454386Z",
+      "eventType": "EVENT_TYPE_ACTIVITY_TASK_STARTED",
+      "taskId": "1050172",
+      "activityTaskStartedEventAttributes": {
+        "scheduledEventId": "12",
+        "identity": "v1-bug@16@d4c208c4f23e",
+        "requestId": "ffd73c6e-203c-4158-8307-b021aef3dcc2",
+        "attempt": 1,
+        "workerVersion": {
+          "buildId": "fc5cd6a78ed849d8ba0b571dcea6cd83"
+        }
+      }
+    },
+    {
+      "eventId": "14",
+      "eventTime": "2026-12-23T01:50:28.625375796Z",
+      "eventType": "EVENT_TYPE_ACTIVITY_TASK_COMPLETED",
+      "taskId": "1050173",
+      "activityTaskCompletedEventAttributes": {
+        "result": {
+          "payloads": [
+            {
+              "metadata": {
+                "encoding": "anNvbi9wbGFpbg=="
+              },
+              "data": "eyJjb25maXJtYXRpb25JZCI6IkNPTkYtQTZMSlZXTUY3NCJ9"
+            }
+          ]
+        },
+        "scheduledEventId": "12",
+        "startedEventId": "13",
+        "identity": "v1-bug@16@d4c208c4f23e"
+      }
+    },
+    {
+      "eventId": "15",
+      "eventTime": "2026-12-23T01:50:28.625407844Z",
+      "eventType": "EVENT_TYPE_WORKFLOW_TASK_SCHEDULED",
+      "taskId": "1050174",
+      "workflowTaskScheduledEventAttributes": {
+        "taskQueue": {
+          "name": "d4c208c4f23e:cf20d497-d771-44d7-b7e7-b9e645a6029e",
+          "kind": "TASK_QUEUE_KIND_STICKY",
+          "normalName": "MoneyTransfer-bug-50878cdd"
+        },
+        "startToCloseTimeout": "10s",
+        "attempt": 1
+      }
+    },
+    {
+      "eventId": "16",
+      "eventTime": "2026-12-23T01:50:28.628316276Z",
+      "eventType": "EVENT_TYPE_WORKFLOW_TASK_STARTED",
+      "taskId": "1050184",
+      "workflowTaskStartedEventAttributes": {
+        "scheduledEventId": "15",
+        "identity": "v1-bug@16@d4c208c4f23e",
+        "requestId": "187255d4-fee4-479e-9752-fe4e2dc2ee50",
+        "historySizeBytes": "2243",
+        "workerVersion": {
+          "buildId": "fc5cd6a78ed849d8ba0b571dcea6cd83"
+        }
+      }
+    },
+    {
+      "eventId": "17",
+      "eventTime": "2026-12-23T01:50:28.635365002Z",
+      "eventType": "EVENT_TYPE_WORKFLOW_TASK_FAILED",
+      "taskId": "1050192",
+      "workflowTaskFailedEventAttributes": {
+        "scheduledEventId": "15",
+        "startedEventId": "16",
+        "cause": "WORKFLOW_TASK_FAILED_CAUSE_WORKFLOW_WORKER_UNHANDLED_FAILURE",
+        "failure": {
+          "message": "Simulated bug - fix me! (type: Error, retryable: true)",
+          "source": "GoSDK",
+          "stackTrace": "process event for MoneyTransfer-bug-50878cdd [panic]:\ngithub.com/temporalio/roadrunner-temporal/v6/aggregatedpool.(*Workflow).OnWorkflowTaskStarted(0x3d4ac6d56620, 0x10?)\n\tgithub.com/temporalio/roadrunner-temporal/v6@v6.3.0/aggregatedpool/workflow.go:285 +0x1d8\ngo.temporal.io/sdk/internal.(*workflowExecutionEventHandlerImpl).ProcessEvent(0x3d4ac71a1500, 0x3d4ac75e9c30, 0x80?, 0x1)\n\tgo.temporal.io/sdk@v1.53.0/internal/internal_event_handlers.go:1363 +0xc74\ngo.temporal.io/sdk/internal.(*workflowExecutionContextImpl).ProcessWorkflowTask(0x3d4ac7326c80, 0x3d4ac75fde60)\n\tgo.temporal.io/sdk@v1.53.0/internal/internal_task_handlers.go:1274 +0x11fc\ngo.temporal.io/sdk/internal.(*workflowTaskHandlerImpl).ProcessWorkflowTask(0x3d4ac6c40280, 0x3d4ac75fde60, 0x3d4ac7326c80, 0x3d4ac75f7400)\n\tgo.temporal.io/sdk@v1.53.0/internal/internal_task_handlers.go:1004 +0x464\ngo.temporal.io/sdk/internal.(*workflowTaskProcessor).processWorkflowTask(0x3d4ac6c3d400, 0x3d4ac75fde60)\n\tgo.temporal.io/sdk@v1.53.0/internal/internal_task_pollers.go:636 +0x45c\ngo.temporal.io/sdk/internal.(*workflowTaskProcessor).ProcessTask(0x3d4ac6c3d400, {0x3e856b0?, 0x3d4ac75fde60?})\n\tgo.temporal.io/sdk@v1.53.0/internal/internal_task_pollers.go:567 +0x2f4\ngo.temporal.io/sdk/internal.(*baseWorker).processTaskAsync.func1()\n\tgo.temporal.io/sdk@v1.53.0/internal/internal_worker_base.go:774 +0xcc\nsync.(*WaitGroup).Go.func1()\n\tsync/waitgroup.go:258 +0x48\ncreated by sync.(*WaitGroup).Go in goroutine 73\n\tsync/waitgroup.go:238 +0x78",
+          "applicationFailureInfo": {
+            "type": "PanicError",
+            "nonRetryable": true
+          }
+        },
+        "identity": "v1-bug@16@d4c208c4f23e"
+      }
+    },
+    {
+      "eventId": "18",
+      "eventTime": "2026-12-23T01:50:28.635486984Z",
+      "eventType": "EVENT_TYPE_WORKFLOW_TASK_SCHEDULED",
+      "taskId": "1050193",
+      "workflowTaskScheduledEventAttributes": {
+        "taskQueue": {
+          "name": "MoneyTransfer-bug-50878cdd",
+          "kind": "TASK_QUEUE_KIND_NORMAL"
+        },
+        "startToCloseTimeout": "10s",
+        "attempt": 1
+      }
+    },
+    {
+      "eventId": "19",
+      "eventTime": "2026-12-23T01:50:28.636999232Z",
+      "eventType": "EVENT_TYPE_WORKFLOW_TASK_STARTED",
+      "taskId": "1050200",
+      "workflowTaskStartedEventAttributes": {
+        "scheduledEventId": "18",
+        "identity": "v1-bug@16@d4c208c4f23e",
+        "requestId": "50288bf4-e23a-4187-8a1d-4a015ab8433c",
+        "historySizeBytes": "4076",
+        "workerVersion": {
+          "buildId": "fc5cd6a78ed849d8ba0b571dcea6cd83"
+        }
+      }
+    },
+    {
+      "eventId": "20",
+      "eventTime": "2026-12-23T01:50:28.643655007Z",
+      "eventType": "EVENT_TYPE_WORKFLOW_TASK_FAILED",
+      "taskId": "1050208",
+      "workflowTaskFailedEventAttributes": {
+        "scheduledEventId": "18",
+        "startedEventId": "19",
+        "cause": "WORKFLOW_TASK_FAILED_CAUSE_WORKFLOW_WORKER_UNHANDLED_FAILURE",
+        "failure": {
+          "message": "Simulated bug - fix me! (type: Error, retryable: true)",
+          "source": "GoSDK",
+          "stackTrace": "process event for MoneyTransfer-bug-50878cdd [panic]:\ngithub.com/temporalio/roadrunner-temporal/v6/aggregatedpool.(*Workflow).OnWorkflowTaskStarted(0x3d4ac7210700, 0x13?)\n\tgithub.com/temporalio/roadrunner-temporal/v6@v6.3.0/aggregatedpool/workflow.go:285 +0x1d8\ngo.temporal.io/sdk/internal.(*workflowExecutionEventHandlerImpl).ProcessEvent(0x3d4ac6d89c50, 0x3d4ac7991c30, 0x80?, 0x1)\n\tgo.temporal.io/sdk@v1.53.0/internal/internal_event_handlers.go:1363 +0xc74\ngo.temporal.io/sdk/internal.(*workflowExecutionContextImpl).ProcessWorkflowTask(0x3d4ac790c460, 0x3d4ac799efc0)\n\tgo.temporal.io/sdk@v1.53.0/internal/internal_task_handlers.go:1274 +0x11fc\ngo.temporal.io/sdk/internal.(*workflowTaskHandlerImpl).ProcessWorkflowTask(0x3d4ac6c40280, 0x3d4ac799efc0, 0x3d4ac790c460, 0x3d4ac75f78b0)\n\tgo.temporal.io/sdk@v1.53.0/internal/internal_task_handlers.go:1004 +0x464\ngo.temporal.io/sdk/internal.(*workflowTaskProcessor).processWorkflowTask(0x3d4ac6c3d400, 0x3d4ac799efc0)\n\tgo.temporal.io/sdk@v1.53.0/internal/internal_task_pollers.go:636 +0x45c\ngo.temporal.io/sdk/internal.(*workflowTaskProcessor).ProcessTask(0x3d4ac6c3d400, {0x3e856b0?, 0x3d4ac799efc0?})\n\tgo.temporal.io/sdk@v1.53.0/internal/internal_task_pollers.go:567 +0x2f4\ngo.temporal.io/sdk/internal.(*baseWorker).processTaskAsync.func1()\n\tgo.temporal.io/sdk@v1.53.0/internal/internal_worker_base.go:774 +0xcc\nsync.(*WaitGroup).Go.func1()\n\tsync/waitgroup.go:258 +0x48\ncreated by sync.(*WaitGroup).Go in goroutine 73\n\tsync/waitgroup.go:238 +0x78",
+          "applicationFailureInfo": {
+            "type": "PanicError",
+            "nonRetryable": true
+          }
+        },
+        "identity": "v1-bug@16@d4c208c4f23e"
+      }
+    }
+  ]
+}

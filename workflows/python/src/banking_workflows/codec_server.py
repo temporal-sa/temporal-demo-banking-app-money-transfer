@@ -10,8 +10,8 @@ Usage:
 
 from __future__ import annotations
 
+from collections.abc import Awaitable, Callable, Iterable
 from functools import partial
-from typing import Awaitable, Callable, Iterable, List
 
 from aiohttp import hdrs, web
 from google.protobuf import json_format
@@ -38,10 +38,14 @@ def build_codec_server() -> web.Application:
         return resp
 
     async def apply(
-        fn: Callable[[Iterable[Payload]], Awaitable[List[Payload]]],
+        fn: Callable[[Iterable[Payload]], Awaitable[list[Payload]]],
         req: web.Request,
     ) -> web.Response:
-        assert req.content_type == "application/json"
+        if req.content_type != "application/json":
+            resp = await cors_options(req)
+            resp.set_status(415)
+            resp.text = "Content-Type must be application/json"
+            return resp
         payloads = json_format.Parse(await req.read(), Payloads())
         payloads = Payloads(payloads=await fn(payloads.payloads))
         resp = await cors_options(req)
