@@ -52,16 +52,16 @@ demo: ## Build the images and start the whole stack in the background
 	@echo ""
 	@echo "  Stop it with: make down"
 
-# How to start each Worker from its folder, as `make ide` prints it. An IDE runs
-# the same entry point: see "Run a Worker from your IDE" in the README.
-IDE_RUN_python     = uv run --package banking-demo-workflows worker   (banking_workflows/worker.py, from the repository root)
-IDE_RUN_go         = cd workflows/go && go run .   (main.go)
-IDE_RUN_typescript = cd workflows/typescript && npm install && npm run build && npm start   (src/worker.ts)
-IDE_RUN_java       = cd workflows/java && gradle run   (main class banking.BankingWorker)
-IDE_RUN_dotnet     = cd workflows/dotnet && dotnet run   (Program.cs)
-IDE_RUN_ruby       = cd workflows/ruby && bundle install && bundle exec ruby worker.rb
-IDE_RUN_php        = cd workflows/php && composer install && php serve.php   (needs rr on PATH)
-IDE_RUN_rust       = cd workflows/rust && cargo run --release   (src/main.rs)
+# The file each IDE starts the Worker from, as `make ide` prints it. Step 3 of
+# "Run the Worker in your IDE" in the README has the full steps.
+IDE_ENTRY_python     = workflows/python/src/banking_workflows/worker.py (module banking_workflows.worker)
+IDE_ENTRY_go         = workflows/go/main.go
+IDE_ENTRY_typescript = workflows/typescript/package.json, the start script, after npm run build
+IDE_ENTRY_java       = workflows/java/src/main/java/banking/BankingWorker.java
+IDE_ENTRY_dotnet     = workflows/dotnet/Program.cs
+IDE_ENTRY_ruby       = workflows/ruby/worker.rb
+IDE_ENTRY_php        = php serve.php in workflows/php, with your IDE listening for Xdebug
+IDE_ENTRY_rust       = workflows/rust/src/main.rs
 
 ide: ## Start everything but the Worker, and publish the callback port, to run the Worker from your IDE
 	docker compose --profile "*" rm --stop --force $(addprefix worker-,$(WORKERS))
@@ -71,13 +71,15 @@ ide: ## Start everything but the Worker, and publish the callback port, to run t
 	@echo "  App:       http://localhost:8000"
 	@echo "  Temporal:  $(if $(CLOUD_ENV),the Namespace in $(CLOUD_ENV),localhost:7233; UI at http://localhost:8233)"
 	@echo ""
-	@echo "  Now start the $(WORKER) Worker from your IDE, with this environment variable:"
+	@echo "  Now start the $(WORKER) Worker with Debug in your IDE, from:"
+	@echo "    $(IDE_ENTRY_$(WORKER))"
+	@echo "  with these environment variables:"
 	@echo "    BANKING_BACKEND_URL=http://127.0.0.1:8001"
+	@echo "    TEMPORAL_DEBUG=true"
 	$(if $(ENCRYPT),@echo "    BANKING_ENCRYPT=1")
 	$(if $(CLOUD_ENV),@echo "    and the TEMPORAL_ settings from $(CLOUD_ENV)")
-	@echo "  From a terminal, at the repository root:"
-	@echo "    export BANKING_BACKEND_URL=http://127.0.0.1:8001"
-	@echo "    $(IDE_RUN_$(WORKER))"
+	@echo "  A Worker started from a terminal won't stop at breakpoints."
+	@echo "  Steps: README, Run the Worker in your IDE, step 3."
 	@echo ""
 	@echo "  Stop it with: make down"
 

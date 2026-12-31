@@ -69,7 +69,9 @@ This starts Temporal on `localhost:7233`, the Temporal UI on http://localhost:82
 
 ### 3. Start the Worker in your IDE's debugger
 
-Set two environment variables in your IDE's run configuration. In IntelliJ IDEA, GoLand, PyCharm, Rider and RubyMine, they're under **Run > Edit Configurations > Environment variables**. In VS Code, put them under `"env"` in `.vscode/launch.json`.
+Your IDE must start the Worker with **Debug**. That's what makes breakpoints work. A Worker started any other way, such as `gradle run` in a terminal, runs every transfer but never stops at a breakpoint. Only one Worker should run: if one is already running in a terminal, stop it with Ctrl+C first, or it takes the transfers.
+
+The Worker needs two environment variables:
 
 | Variable | Value | Why |
 |---|---|---|
@@ -78,61 +80,93 @@ Set two environment variables in your IDE's run configuration. In IntelliJ IDEA,
 
 If you ran `make ide ENCRYPT=1`, also set `BANKING_ENCRYPT=1`. If you ran it with `CLOUD_ENV`, also set the `TEMPORAL_` settings from your env file. For mTLS, set `TEMPORAL_TLS_CLIENT_CERT_PATH` and `TEMPORAL_TLS_CLIENT_KEY_PATH`. The Python Worker also reads `TEMPORAL_CERT_PATH` and `TEMPORAL_KEY_PATH`.
 
-Then start this with **Debug**, not Run:
+**In IntelliJ IDEA, GoLand, PyCharm, Rider, RubyMine or RustRover:**
 
-| Language | Debug this |
-|---|---|
-| Java | The main class `banking.BankingWorker` |
-| Go | The package in `workflows/go` (`main.go`) |
-| Python | The module `banking_workflows.worker`. In VS Code, that's `"module": "banking_workflows.worker"` in `launch.json` |
-| TypeScript | `npm run build`, then `npm start` in a VS Code JavaScript Debug Terminal. The Worker runs the Workflow code from the bundle that `npm run build` makes, so build again after you change a Workflow file |
-| .NET | The project `BankingWorker.csproj` |
-| Ruby | The script `worker.rb` |
-| PHP | `php serve.php`, with `XDEBUG_MODE=debug` and `XDEBUG_SESSION=1` set too. RoadRunner runs the Workflow and Activity code in PHP processes that it starts, and Xdebug connects each one to your IDE. In PhpStorm, first choose **Run > Start Listening for PHP Debug Connections** |
-| Rust | The `banking-worker` binary, as a debug build (`cargo build`, not `--release`), with RustRover or VS Code's CodeLLDB |
+1. Open the file in the table below and click the green arrow next to the line it names.
+2. Choose **Modify Run Configuration**. In **Environment variables**, enter `BANKING_BACKEND_URL=http://127.0.0.1:8001;TEMPORAL_DEBUG=true` and press **OK**.
+3. Click the green arrow again and choose **Debug**. The Debug window opens and shows the Worker's log.
 
-The same Worker also runs from a terminal, without a debugger:
+| Language | File | Line |
+|---|---|---|
+| Java | `workflows/java/src/main/java/banking/BankingWorker.java` | `public static void main` |
+| Go | `workflows/go/main.go` | `func main()` |
+| Python | `workflows/python/src/banking_workflows/worker.py` | `if __name__ == "__main__":` |
+| TypeScript | `workflows/typescript/package.json`, after `npm run build` | the `start` script |
+| .NET | `workflows/dotnet/Program.cs` | the first line. Rider also lists `BankingWorker` in its run menu |
+| Ruby | `workflows/ruby/worker.rb` | right-click the file and choose **Debug 'worker'** |
+| Rust | `workflows/rust/src/main.rs` | `async fn main()` |
+
+**In VS Code**, open the repository root, and put this in `.vscode/launch.json`. Install your language's debugger extension, choose your Worker in **Run and Debug**, and press F5:
+
+```json
+{
+  "version": "0.2.0",
+  "configurations": [
+    { "name": "Java Worker", "type": "java", "request": "launch", "mainClass": "banking.BankingWorker",
+      "cwd": "${workspaceFolder}/workflows/java",
+      "env": { "BANKING_BACKEND_URL": "http://127.0.0.1:8001", "TEMPORAL_DEBUG": "true" } },
+    { "name": "Go Worker", "type": "go", "request": "launch", "mode": "auto",
+      "program": "${workspaceFolder}/workflows/go",
+      "env": { "BANKING_BACKEND_URL": "http://127.0.0.1:8001", "TEMPORAL_DEBUG": "true" } },
+    { "name": "Python Worker", "type": "debugpy", "request": "launch", "module": "banking_workflows.worker",
+      "cwd": "${workspaceFolder}",
+      "env": { "BANKING_BACKEND_URL": "http://127.0.0.1:8001", "TEMPORAL_DEBUG": "true" } },
+    { "name": "TypeScript Worker", "type": "node", "request": "launch",
+      "program": "${workspaceFolder}/workflows/typescript/lib/worker.js", "cwd": "${workspaceFolder}/workflows/typescript",
+      "env": { "BANKING_BACKEND_URL": "http://127.0.0.1:8001", "TEMPORAL_DEBUG": "true" } },
+    { "name": ".NET Worker", "type": "coreclr", "request": "launch",
+      "program": "${workspaceFolder}/workflows/dotnet/bin/Debug/net11.0/BankingWorker.dll", "cwd": "${workspaceFolder}/workflows/dotnet",
+      "env": { "BANKING_BACKEND_URL": "http://127.0.0.1:8001", "TEMPORAL_DEBUG": "true" } },
+    { "name": "Ruby Worker", "type": "rdbg", "request": "launch", "script": "worker.rb",
+      "cwd": "${workspaceFolder}/workflows/ruby",
+      "env": { "BANKING_BACKEND_URL": "http://127.0.0.1:8001", "TEMPORAL_DEBUG": "true" } },
+    { "name": "Rust Worker", "type": "lldb", "request": "launch",
+      "cargo": { "args": ["build", "--manifest-path", "workflows/rust/Cargo.toml", "--bin", "banking-worker"] },
+      "cwd": "${workspaceFolder}/workflows/rust",
+      "env": { "BANKING_BACKEND_URL": "http://127.0.0.1:8001", "TEMPORAL_DEBUG": "true" } },
+    { "name": "PHP: listen for Xdebug", "type": "php", "request": "launch", "port": 9003 }
+  ]
+}
+```
+
+Before you press F5: for TypeScript, run `npm run build` in `workflows/typescript`. For .NET, run `dotnet build` in `workflows/dotnet`. Python uses the interpreter in `.venv`, so choose it with **Python: Select Interpreter**.
+
+**PHP** runs its Workflow and Activity code in PHP processes that RoadRunner starts, so your IDE can't start them. Instead, have your IDE listen for Xdebug: in PhpStorm, choose **Run > Start Listening for PHP Debug Connections**; in VS Code, start **PHP: listen for Xdebug**. Then start the Worker from a terminal:
 
 ```bash
-export BANKING_BACKEND_URL=http://127.0.0.1:8001
-
-cd workflows/java && gradle run                                       # Java
-cd workflows/go && go run .                                           # Go
-uv run --package banking-demo-workflows worker                        # Python, from the repository root
-cd workflows/typescript && npm run build && npm start                 # TypeScript
-cd workflows/dotnet && dotnet run                                     # .NET
-cd workflows/ruby && bundle exec ruby worker.rb                       # Ruby
-cd workflows/php && php serve.php                                     # PHP
-cd workflows/rust && cargo run                                        # Rust
+cd workflows/php
+BANKING_BACKEND_URL=http://127.0.0.1:8001 XDEBUG_MODE=debug XDEBUG_SESSION=1 php serve.php
 ```
 
 ### 4. Check that the Worker is connected
 
-Open http://localhost:8000 and send $100 to another account. **Scenario: Happy Path** is the default. In **Behind the scenes**, each step turns green, and the phone ends on **Transfer complete**.
+Open the app at http://localhost:8000 and send a transfer: press **Send money**, then **Review transfer**, then **Confirm transfer**. The form already has $100 filled in. In **Behind the scenes**, each step turns green, and the phone ends on **Transfer complete**.
 
 If the first step never starts, the Worker isn't running, or it isn't connected to Temporal. If a step keeps retrying, the Worker can't reach the fake bank: check `BANKING_BACKEND_URL`.
 
 ### 5. Set breakpoints and step through a transfer
 
-Each language has the same Withdraw step. Set one breakpoint where the Workflow asks for the withdrawal, and one inside the Activity that makes it:
+You start the transfer from the app, as in step 4. The app asks Temporal to start the Workflow, and Temporal gives the work to the Worker running in your IDE. That's when your breakpoints fire.
 
-| Language | Workflow breakpoint: the line under `Withdraw` | Activity breakpoint: the first line inside |
+Set two breakpoints: one where the Workflow asks for the withdrawal, and one inside the Activity that makes it.
+
+| Language | Workflow breakpoint | Activity breakpoint |
 |---|---|---|
-| Java | `workflows/java/src/main/java/banking/AccountTransferWorkflowImpl.java`: `BankConfirmation withdrawal = activities.withdraw(...)` | `TransferActivitiesImpl.java`, same folder: `public BankConfirmation withdraw(BankRequest request)` |
-| Go | `workflows/go/transfer/workflow.go`: `workflow.ExecuteActivity(ctx, a.Withdraw, request)` | `workflows/go/transfer/activities.go`: `func (a *Activities) Withdraw(...)` |
-| Python | `workflows/python/src/banking_workflows/account_transfer_workflow.py`: `withdrawal = await execute_activity(TransferActivities.withdraw, ...)` | `workflows/python/src/banking_workflows/activities.py`: `async def withdraw(self, request: BankRequest)` |
-| TypeScript | `workflows/typescript/src/workflows.ts`: `const withdrawal = await activities.withdraw(...)` | `workflows/typescript/src/activities.ts`: `async withdraw(request: BankRequest)` |
-| .NET | `workflows/dotnet/AccountTransferWorkflow.workflow.cs`: `var withdrawal = await ExecuteActivity(a => a.WithdrawAsync(...))` | `workflows/dotnet/TransferActivities.cs`: `public async Task<BankConfirmation> WithdrawAsync(BankRequest request)` |
-| Ruby | `workflows/ruby/lib/banking/account_transfer_workflow.rb`: `withdrawal = execute_activity(Activities::Withdraw, ...)` | `workflows/ruby/lib/banking/activities.rb`: `def execute(request)` in `class Withdraw < Base` |
-| PHP | `workflows/php/src/AccountTransferWorkflow.php`: `$withdrawal = yield $this->activities->withdraw(...)` | `workflows/php/src/TransferActivities.php`: `public function withdraw(array $request)` |
-| Rust | `workflows/rust/src/workflow.rs`: `let withdrawal = execute_activity(ctx, Activities::withdraw, request).await?` | `workflows/rust/src/activities.rs`: `pub async fn withdraw(...)` |
+| Java | `workflows/java/src/main/java/banking/AccountTransferWorkflowImpl.java`: `BankConfirmation withdrawal = activities.withdraw(...)` | `TransferActivitiesImpl.java`, same folder: the first line inside `public BankConfirmation withdraw(BankRequest request)` |
+| Go | `workflows/go/transfer/workflow.go`: `workflow.ExecuteActivity(ctx, a.Withdraw, request)` | `workflows/go/transfer/activities.go`: the first line inside `func (a *Activities) Withdraw(...)` |
+| Python | `workflows/python/src/banking_workflows/account_transfer_workflow.py`: `withdrawal = await execute_activity(TransferActivities.withdraw, ...)` | `workflows/python/src/banking_workflows/activities.py`: the first line inside `async def withdraw(self, request: BankRequest)` |
+| TypeScript | `workflows/typescript/src/workflows.ts`: `const withdrawal = await activities.withdraw(...)` | `workflows/typescript/src/activities.ts`: the first line inside `async withdraw(request: BankRequest)` |
+| .NET | `workflows/dotnet/AccountTransferWorkflow.workflow.cs`: `var withdrawal = await ExecuteActivity(a => a.WithdrawAsync(...))` | `workflows/dotnet/TransferActivities.cs`: the first line inside `public async Task<BankConfirmation> WithdrawAsync(BankRequest request)` |
+| Ruby | `workflows/ruby/lib/banking/account_transfer_workflow.rb`: `withdrawal = execute_activity(Activities::Withdraw, ...)` | `workflows/ruby/lib/banking/activities.rb`: the first line inside `def execute(request)` in `class Withdraw < Base` |
+| PHP | `workflows/php/src/AccountTransferWorkflow.php`: `$withdrawal = yield $this->activities->withdraw(...)` | `workflows/php/src/TransferActivities.php`: the first line inside `public function withdraw(array $request)` |
+| Rust | `workflows/rust/src/workflow.rs`: `let withdrawal = execute_activity(ctx, Activities::withdraw, request).await?` | `workflows/rust/src/activities.rs`: the first line inside `pub async fn withdraw(...)` |
 
-Then send another $100:
+Then send another transfer from the app, as in step 4:
 
-1. The Worker stops at the Workflow breakpoint. **Validate transfer** is green, and the Workflow is about to ask Temporal to run the withdrawal. Look at `input` to see the transfer.
-2. Continue. Temporal schedules the Withdraw Activity, and the Worker picks it up.
-3. The Worker stops at the Activity breakpoint. This is ordinary code that calls the bank. Step through it to watch the call to the fake bank.
-4. Continue. The Activity returns its confirmation to Temporal, and the Workflow carries on to Deposit and Notify.
+1. Your IDE stops at the Workflow breakpoint. **Validate transfer** is green, and the Workflow is about to ask Temporal to run the withdrawal. Look at `input` to see the transfer.
+2. Continue. Temporal schedules the withdrawal, and your Worker picks it up.
+3. Your IDE stops at the Activity breakpoint. This is ordinary code that calls the bank. Step through it to watch the call to the fake bank.
+4. Continue. The Activity returns its confirmation to Temporal, and the Workflow goes on to the deposit and the notification.
 
 Temporal keeps its timeouts running while you're paused:
 
