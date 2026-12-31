@@ -1,6 +1,6 @@
 # Runbook: Banking money transfer demo
 
-This runbook is for presenting the demo: where to run it, how to start it, and what to show. For how the code is built and tested, see the [README](README.md). To host it for other people, see [DEPLOYING.md](DEPLOYING.md).
+This runbook is for presenting the demo. To run it on your own machine, start it with the [README](README.md) first, then come back here. To host it for other people, see [DEPLOYING.md](DEPLOYING.md).
 
 ## What it shows
 
@@ -18,15 +18,13 @@ The demo shows five problems:
 
 | Where | Use it for | How to start |
 |---|---|---|
-| **Hosted, on Temporal Cloud** | Most presentations. Nothing to install | [Hosted, on Temporal Cloud](#hosted-on-temporal-cloud) |
-| **Local, in the browser** | Encryption (section 7), or when you have no network | [Local, in the browser](#local-in-the-browser) |
-| **Local, with the Worker in your IDE** | Stepping through the code, or fixing the bug by hand for the SA demo certification | [Local, with the Worker in your IDE](#local-with-the-worker-in-your-ide) |
+| **Hosted, on Temporal Cloud** | Most presentations. Nothing to install | Open https://banking-app.tmprl-demo.cloud and sign in with Temporal SSO. Then read [Hosted, on Temporal Cloud](#hosted-on-temporal-cloud) below |
+| **Local, in the browser** | Encryption (section 7), or when you have no network | Follow the README's [Quick Start](README.md#quick-start): `make demo`, then open http://localhost:8000 |
+| **Local, with the Worker in your IDE** | Stepping through the code, or fixing the bug by hand for the SA demo certification | Follow the README's [Run the Worker in your IDE](README.md#run-the-worker-in-your-ide), steps 1 to 4 |
 
 Every walkthrough section works in all three, except encryption, which needs a local run.
 
 ### Hosted, on Temporal Cloud
-
-Open https://banking-app.tmprl-demo.cloud and sign in with Temporal SSO.
 
 The hosted demo runs the Go Worker on a Temporal Cloud Namespace. **Temporal UI** and **Open execution** open Temporal Cloud, so you need access to that Namespace to show the Event History.
 
@@ -43,27 +41,12 @@ The hosted demo has limits you can run into. When you do, a yellow **Transfer no
 
 Section 8, crashing the Worker, needs your own private copy of the demo, because everyone shares the hosted demo's Worker. Section 8 explains how to start one.
 
-### Local, in the browser
+### Local, in the browser or with the Worker in your IDE
 
-You need Docker. From the repository root:
+Start it with the README, then come back here:
 
-1. Run `make demo`. It runs the Python Worker. `make demo WORKER=go` runs the same Worker as the hosted demo. Add `ENCRYPT=1` for section 7.
-2. Open http://localhost:8000.
-3. When you're done, run `make down`.
-
-The README's [Quick Start](README.md#quick-start) lists every Worker name and option. To use your own Temporal Cloud Namespace, see the README's [Temporal Cloud](README.md#temporal-cloud) section. The Namespace needs the `Step` Search Attribute first.
-
-### Local, with the Worker in your IDE
-
-You need Docker and the toolchain for your language. From the repository root:
-
-1. Run `make ide WORKER=<language>`, for example `make ide WORKER=java`. It starts Temporal, the app and the fake bank, with no Worker container.
-2. In your IDE, set the environment variable `BANKING_BACKEND_URL=http://127.0.0.1:8001`, and set `BANKING_ENCRYPT=1` too if you ran `make ide ENCRYPT=1`.
-3. Start the Worker in your IDE. For example, for Java run the main class `banking.BankingWorker` in `workflows/java`, and for Python run the module `banking_workflows.worker`.
-4. Open http://localhost:8000. Set breakpoints in the Workflow or Activity code and start a transfer.
-5. When you're done, stop the Worker in your IDE and run `make down`.
-
-The README's [Walk through the code in your IDE](README.md#walk-through-the-code-in-your-ide) lists the files, the Worker to start for each language, and the settings for Temporal Cloud and mTLS.
+- In the browser: follow the README's [Quick Start](README.md#quick-start). `make demo` runs the Python Worker, and `make demo WORKER=go` runs the same Worker as the hosted demo. For section 7, start it with `make demo ENCRYPT=1`.
+- With the Worker in your IDE: follow the README's [Run the Worker in your IDE](README.md#run-the-worker-in-your-ide), steps 1 to 4. Clear your breakpoints before you present, or every transfer stops at them.
 
 ### Check that it's working
 
@@ -261,7 +244,7 @@ if SIMULATE_BUG:
 
 **Docs:** [Python: Raise exceptions from Workflows](https://docs.temporal.io/develop/python/best-practices/error-handling#raise-exceptions-from-workflows)
 
-**To fix the code by hand instead** (local only, and what the SA demo certification asks for): set the bug flag to `false` in the file below, then run `make worker WORKER=<language>` from the repository root. If you started with `make ide`, restart the Worker in your IDE instead. The restarted Worker starts v1, now without the bug, and the transfer carries on at the next retry. Undo the edit afterwards with `git checkout` on that file.
+**To fix the code by hand instead** (local only, and what the SA demo certification asks for): set the bug flag to `false` in the file below, then run `make worker WORKER=<language>` from the repository root. If you started with `make ide`, restart the Worker in your IDE instead. For TypeScript, run `npm run build` in `workflows/typescript` first, because the Worker runs the Workflow code from the built bundle. The restarted Worker starts v1, now without the bug, and the transfer carries on at the next retry. Undo the edit afterwards with `git checkout` on that file.
 
 | Language | Bug flag, and the file it's in |
 |---|---|
@@ -336,15 +319,16 @@ In this section you stop the Worker in the middle of a transfer, and the transfe
 
 Your copy runs on its own Temporal dev server, not Temporal Cloud, so **Temporal UI** there opens that server's UI. Field Kit calls this copy a Demo Workspace. It deletes itself after an hour unless you press **Extend +1h** on the catalog page.
 
-**Locally**, keep a terminal open at the repository root. You stop the Worker container instead.
+**Locally**, keep a terminal open at the repository root. You stop the Worker container instead. With the Worker in your IDE, you stop and restart it in your IDE.
 
 1. Pick **Happy Path** and send a transfer. Any scenario works; Happy Path is the clearest.
 2. As soon as **Validate transfer** turns green, take the Worker away:
    - On the hosted demo, press **Scale down workers** on the catalog page. The catalog shows **Workers scaled to zero**.
    - Locally, run `docker compose kill worker-python`, or `worker-<language>` if you started another Worker.
+   - With the Worker in your IDE, stop it in your IDE.
 3. The finished steps stay green, the next step waits, and the badge at the top of **Behind the scenes** still reads **Running**. The phone stays on "Processing transfer…", and the app keeps working. If you took the Worker away while a step was cyan, that step stays cyan.
 4. Say: "The process running the transfer code is gone. The transfer hasn't failed, and nothing is retrying in a loop. Temporal knows which steps are done and is holding the next one until a Worker asks for it."
-5. Bring the Worker back: press **Scale up workers**, or run `docker compose start worker-python` (or `worker-<language>`). Within a few seconds the next step runs and the transfer finishes. A step that was cyan runs again, because its attempt on the old Worker never reported back.
+5. Bring the Worker back: press **Scale up workers**, run `docker compose start worker-python` (or `worker-<language>`), or start it again in your IDE. Within a few seconds the next step runs and the transfer finishes. A step that was cyan runs again, because its attempt on the old Worker never reported back.
 6. Say: "A new Worker picked up where the old one stopped. Nobody restarted the transfer, and the withdrawal didn't run twice."
 7. For proof, open the execution: one scheduled, started and completed event per step, and no failure.
 
@@ -358,7 +342,7 @@ To show that approvals don't need a Worker, use **Human-in-the-Loop**: take the 
 
 ### "What does this look like in my language?"
 
-The tabs under **Workflow code** show the same Workflow in all eight languages. The README's [Walk through the code in your IDE](README.md#walk-through-the-code-in-your-ide) lists the files.
+The tabs under **Workflow code** show the same Workflow in all eight languages. Step 5 of the README's [Run the Worker in your IDE](README.md#run-the-worker-in-your-ide) lists the files.
 
 - Each one reads the same way: validate, wait for approval if needed, withdraw, deposit, notify. The 5-second timeout and the 30-second approval deadline are the same in each.
 - The approval wait is the line to compare: `wait_condition` with a timeout in Python, `AwaitWithTimeout` in Go, `condition` in TypeScript, `Workflow.await` in Java, `WaitConditionAsync` in .NET, `Workflow.timeout` around `wait_condition` in Ruby, `awaitWithTimeout` in PHP, and `select!` over `wait_condition` and a timer in Rust.
