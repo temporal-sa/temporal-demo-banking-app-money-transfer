@@ -6,165 +6,200 @@ This demo shows how [Temporal](https://temporal.io) runs a money transfer with d
 
 ## Three ways to run it
 
-1. **Hosted, on Temporal Cloud.** The tmprl-demo.cloud catalog runs the app and the Go Worker against Temporal Cloud. Sign in with SSO and open the Banking demo. You don't install anything.
-2. **Local, in the browser.** Run `make demo` and open http://localhost:8000. Temporal, the app and the Worker all run in Docker. Add `CLOUD_ENV=cloud.env` to use your own Temporal Cloud Namespace in place of the local server.
-3. **Local, with the Worker in your IDE.** Run `make ide`, then start the Worker in your IDE's debugger. Use this to step through the code, or to fix the Bug in Workflow code by hand for the SA demo certification. [Run the Worker in your IDE](#run-the-worker-in-your-ide) walks you through it.
+1. **Hosted, on Temporal Cloud.** Open https://banking-app.tmprl-demo.cloud and sign in with Temporal SSO. You don't install anything.
+2. **Local, in the browser.** Docker runs Temporal, the app and the Worker on your machine. Follow [Quick Start](#quick-start).
+3. **Local, with the Worker in your IDE.** Docker runs Temporal and the app, and your IDE runs the Worker, so you can stop it at breakpoints. Use this to step through the code, or to fix the Bug in Workflow code by hand for the SA demo certification. Follow [Run the Worker in your IDE](#run-the-worker-in-your-ide).
 
-To present the demo in any of these, follow [RUNBOOK.md](RUNBOOK.md). It walks through each scenario and links to the code behind each step. To host it for other people, see [DEPLOYING.md](DEPLOYING.md): sessions, limits for public traffic, and a Worker on AWS Lambda.
+To present the demo, once it's running, follow [RUNBOOK.md](RUNBOOK.md). To host it for other people, see [DEPLOYING.md](DEPLOYING.md).
 
 ## Quick Start
 
-You need Docker with Compose, and `make`. Everything else runs in containers, including the Temporal dev server.
+You need git, Docker with Compose, and `make`. Everything else runs in containers, including the Temporal server.
 
-Clone the repository and go into its folder. Run every command below from this folder.
+1. Clone the repository and go into its folder. Run every command in this README from this `temporal-demo-banking-app-money-transfer` folder.
 
-```bash
-git clone https://github.com/temporal-sa/temporal-demo-banking-app-money-transfer.git
-cd temporal-demo-banking-app-money-transfer
-```
+   ```bash
+   git clone https://github.com/temporal-sa/temporal-demo-banking-app-money-transfer.git
+   cd temporal-demo-banking-app-money-transfer
+   ```
 
-```bash
-make demo                                  # Local Temporal dev server
-make demo ENCRYPT=1                        # Local, with payload encryption
-make demo CLOUD_ENV=cloud.env              # Your Temporal Cloud Namespace
-make demo CLOUD_ENV=cloud.env ENCRYPT=1    # Temporal Cloud, with encryption
-make demo WORKER=go                        # A Worker in another language
-make ide WORKER=java                       # Everything except the Worker, which you run from your IDE
-make down                                  # Stop it all
-```
+2. Start the demo. It runs the Python Worker. The first run builds the images, which takes a few minutes.
 
-Once it's up, open the app at http://localhost:8000 and the Temporal UI at http://localhost:8233.
+   ```bash
+   make demo
+   ```
 
-Only one Worker runs at a time. `make demo` stops any Worker container from an earlier run before it starts the new one.
+3. Open the app at http://localhost:8000. The Temporal UI is at http://localhost:8233.
+4. Check that it works: on the phone, press **Send money**, then **Review transfer**, then **Confirm transfer**. The form already has $100 filled in. In **Behind the scenes**, each step turns green, and the phone ends on **Transfer complete**.
+5. To present it, follow [RUNBOOK.md](RUNBOOK.md).
+6. To stop it, run `make down`.
 
-`make help` lists every target. The ones you'll use most:
+### Options
 
-- `make dev` runs a Vite dev server on :5173 and rebuilds the server when you save a file.
-- `make worker` rebuilds and restarts only the Worker.
-- `make reset` ends every running transfer and clears the server's state.
-- `make logs` follows the logs.
-- `make test` runs every test suite.
+Add these to `make demo`. You can combine them, for example `make demo WORKER=go ENCRYPT=1`.
 
-`./scripts/start.sh` also starts the demo. It takes `--encrypt`, `--cloud-env <path>` and `--worker <language>`. It uses Docker if you have it. Without Docker, it runs everything on your machine and needs [Go](https://go.dev/dl/), [uv](https://docs.astral.sh/uv/) and [Node.js](https://nodejs.org/). For a local Temporal server it always needs the [Temporal CLI](https://docs.temporal.io/cli).
+| Option | What it does |
+|---|---|
+| `WORKER=go` | Runs the Worker in another language: `python` (the default), `go`, `typescript`, `java`, `dotnet`, `ruby`, `php` or `rust`. See [Every SDK](#every-sdk) |
+| `ENCRYPT=1` | Encrypts the data the Worker sends to Temporal, and starts a codec server so the Temporal UI can show it. See [Payload Encryption](#payload-encryption) |
+| `CLOUD_ENV=cloud.env` | Uses your Temporal Cloud Namespace in place of the local Temporal server. You need to create `cloud.env` first. See [Temporal Cloud](#temporal-cloud) |
+
+Only one Worker should run at a time. `make demo` stops any Worker container from an earlier run. It doesn't stop a Worker you started in your IDE or a terminal, so stop that one yourself.
+
+### Other commands
+
+`make help` lists every command. Besides `make demo` and `make down`, you'll use these:
+
+- `make worker` rebuilds and restarts only the Worker, for example after you change its code.
+- `make logs` shows the logs and keeps following them.
+- `make reset` ends every running transfer and clears the server's memory. It works only with the local Temporal server.
+
+Give `make worker` and `make logs` the same `WORKER`, `ENCRYPT` and `CLOUD_ENV` you gave `make demo`, for example `make worker WORKER=go`. Without them, `make worker` starts a second Worker, in Python, against the local Temporal server.
 
 ## Run the Worker in your IDE
 
-Run the Worker from your IDE to step through the Workflow and Activity code with a debugger, or to fix the Bug in Workflow code by hand for the SA demo certification. Docker runs Temporal, the app and the fake bank. Your IDE runs the Worker.
+Docker runs Temporal, the app and the fake bank. Your IDE runs the Worker, so you can stop it at breakpoints and step through the Workflow and Activity code.
 
-### 1. Get the code and install your toolchain
+### 1. Get the code and install your language's tools
 
-Clone the repository and go into its folder:
+1. Open a terminal and clone the repository, if you haven't yet:
 
-```bash
-git clone https://github.com/temporal-sa/temporal-demo-banking-app-money-transfer.git
-cd temporal-demo-banking-app-money-transfer
-```
+   ```bash
+   git clone https://github.com/temporal-sa/temporal-demo-banking-app-money-transfer.git
+   ```
 
-Every path in these steps starts from this `temporal-demo-banking-app-money-transfer` folder.
+2. Go into the folder. Run every command in this section from here unless a step says otherwise:
 
-Then install the toolchain for your language, and open the folder the table names in your IDE:
+   ```bash
+   cd temporal-demo-banking-app-money-transfer
+   ```
 
-| Language | Install | Open this folder in your IDE |
-|---|---|---|
-| Java | JDK 27 and Gradle 9.9 or later. If your JDK is older, Gradle downloads JDK 27 for the build | `workflows/java`, as a Gradle project |
-| Go | Go 1.27 | `workflows/go` |
-| Python | [uv](https://docs.astral.sh/uv/). Then run `uv sync --all-packages` in the `temporal-demo-banking-app-money-transfer` folder. uv installs Python 3.15 | The `temporal-demo-banking-app-money-transfer` folder, with the interpreter in `.venv` |
-| TypeScript | Node 26. Then run `npm install` in `workflows/typescript` | `workflows/typescript` |
-| .NET | .NET 11 | `workflows/dotnet` |
-| Ruby | Ruby 4.0 with Bundler. Then run `bundle install` in `workflows/ruby` | `workflows/ruby` |
-| PHP | PHP 8.5 with Composer, the `pcntl` and `sockets` extensions, and RoadRunner 3.5 (`rr` on your `PATH`). Then run `composer install` in `workflows/php`. For breakpoints, also install Xdebug | `workflows/php` |
-| Rust | Rust 1.101 and `protoc` | `workflows/rust` |
+3. Install the tools for your language, then run its setup command from the `temporal-demo-banking-app-money-transfer` folder:
+
+   | Language | Install | Then run |
+   |---|---|---|
+   | Java | JDK 27 and Gradle 9.9 or later | Nothing |
+   | Go | Go 1.27 | Nothing |
+   | Python | [uv](https://docs.astral.sh/uv/) | `uv sync --all-packages` |
+   | TypeScript | Node 26 | `cd workflows/typescript && npm install && npm run build` |
+   | .NET | .NET 11 | `cd workflows/dotnet && dotnet build` |
+   | Ruby | Ruby 4.0 with Bundler | `cd workflows/ruby && bundle install && gem install debug` |
+   | PHP | PHP 8.5 with Composer, the `pcntl` and `sockets` extensions, Xdebug, and RoadRunner 3.5 with `rr` on your `PATH` | `cd workflows/php && composer install --no-dev` |
+   | Rust | Rust 1.101 and `protoc` | Nothing |
+
+4. Open the code in your IDE:
+
+   - **VS Code:** open the `temporal-demo-banking-app-money-transfer` folder.
+   - **A JetBrains IDE:** open the folder for your language: `workflows/java` (as a Gradle project), `workflows/go`, `workflows/typescript`, `workflows/dotnet`, `workflows/ruby`, `workflows/php` or `workflows/rust`. For Python, open the `temporal-demo-banking-app-money-transfer` folder and choose the interpreter in `.venv`.
+   - **Java in IntelliJ IDEA only:** go to **Settings > Build, Execution, Deployment > Build Tools > Gradle** and set **Distribution** to your Gradle install. The repository has no Gradle wrapper.
 
 ### 2. Start everything except the Worker
 
-In a terminal, in the `temporal-demo-banking-app-money-transfer` folder from step 1, run this with your language in place of `java`:
+1. In the terminal, in the `temporal-demo-banking-app-money-transfer` folder, run this with your language in place of `java`:
 
-```bash
-make ide WORKER=java
-```
+   ```bash
+   make ide WORKER=java
+   ```
 
-This starts Temporal on `localhost:7233`, the Temporal UI on http://localhost:8233, the app on http://localhost:8000, and the fake bank on `127.0.0.1:8001`. It stops any Worker container, so only your IDE's Worker picks up transfers.
+   To use encryption or Temporal Cloud, add `ENCRYPT=1` or `CLOUD_ENV=cloud.env`, as in [Options](#options).
 
-### 3. Start the Worker in your IDE's debugger
+2. Wait until it prints the lines below. Keep this terminal open: you need the last line in step 3.
 
-Your IDE must start the Worker with **Debug**. That's what makes breakpoints work. A Worker started any other way, such as `gradle run` in a terminal, runs every transfer but never stops at a breakpoint. Only one Worker should run: if one is already running in a terminal, stop it with Ctrl+C first, or it takes the transfers.
+   ```text
+     Now start the java Worker with Debug in your IDE, from:
+       workflows/java/src/main/java/banking/BankingWorker.java
+     The Worker's environment variables are in ide.env.
+     In a JetBrains IDE, paste this line into Environment variables:
+       BANKING_BACKEND_URL=http://127.0.0.1:8001;TEMPORAL_DEBUG=true
+   ```
 
-The Worker needs two environment variables:
+   `make ide` also wrote those variables to `ide.env` in the `temporal-demo-banking-app-money-transfer` folder, for VS Code and PHP. If you run `make ide` again with other options, redo step 3.
 
-| Variable | Value | Why |
-|---|---|---|
-| `BANKING_BACKEND_URL` | `http://127.0.0.1:8001` | The Activities call the fake bank at this address |
-| `TEMPORAL_DEBUG` | `true` | Lets you pause in Workflow code. Without it, the SDK fails any Workflow Task that pauses for more than a second or two |
+### 3. Start the Worker with Debug
 
-If you ran `make ide ENCRYPT=1`, also set `BANKING_ENCRYPT=1`. If you ran it with `CLOUD_ENV`, also set the `TEMPORAL_` settings from your env file. For mTLS, set `TEMPORAL_TLS_CLIENT_CERT_PATH` and `TEMPORAL_TLS_CLIENT_KEY_PATH`. The Python Worker also reads `TEMPORAL_CERT_PATH` and `TEMPORAL_KEY_PATH`.
+Your IDE must start the Worker with **Debug**. That's what makes breakpoints work. A Worker started any other way, such as `gradle run` in a terminal, runs every transfer but never stops at a breakpoint. If a Worker is already running in a terminal, stop it with Ctrl+C first, or it takes the transfers.
 
-**In IntelliJ IDEA, GoLand, PyCharm, Rider, RubyMine or RustRover:**
+Here are the steps to start the Worker from your IDE.
 
-1. Open the file in the table below and click the green arrow next to the line it names.
-2. Choose **Modify Run Configuration**. In **Environment variables**, enter `BANKING_BACKEND_URL=http://127.0.0.1:8001;TEMPORAL_DEBUG=true` and press **OK**.
-3. Click the green arrow again and choose **Debug**. The Debug window opens and shows the Worker's log.
+**IntelliJ IDEA, GoLand, PyCharm, WebStorm, Rider, RubyMine or RustRover**
 
-| Language | File | Line |
-|---|---|---|
-| Java | `workflows/java/src/main/java/banking/BankingWorker.java` | `public static void main` |
-| Go | `workflows/go/main.go` | `func main()` |
-| Python | `workflows/python/src/banking_workflows/worker.py` | `if __name__ == "__main__":` |
-| TypeScript | `workflows/typescript/package.json`, after `npm run build` | the `start` script |
-| .NET | `workflows/dotnet/Program.cs` | the first line. Rider also lists `BankingWorker` in its run menu |
-| Ruby | `workflows/ruby/worker.rb` | right-click the file and choose **Debug 'worker'** |
-| Rust | `workflows/rust/src/main.rs` | `async fn main()` |
+1. Open your language's file and click where the table says:
 
-**In VS Code**, open the `temporal-demo-banking-app-money-transfer` folder, and put this in `.vscode/launch.json`. Install your language's debugger extension, choose your Worker in **Run and Debug**, and press F5:
+   | Language | File | Click |
+   |---|---|---|
+   | Java | `workflows/java/src/main/java/banking/BankingWorker.java` | The green arrow next to `public static void main` |
+   | Go | `workflows/go/main.go` | The green arrow next to `func main()` |
+   | Python | `workflows/python/src/banking_workflows/worker.py` | The green arrow next to `if __name__ == "__main__":` |
+   | TypeScript | `workflows/typescript/package.json` | The green arrow next to the `start` script |
+   | .NET | `workflows/dotnet/Program.cs` | The run menu at the top of the window. Choose **BankingWorker**, then **Edit Configurations** |
+   | Ruby | `workflows/ruby/worker.rb` | Right-click the file in the Project view, then **More Run/Debug** |
+   | Rust | `workflows/rust/src/main.rs` | The green arrow next to `async fn main()` |
 
-```json
-{
-  "version": "0.2.0",
-  "configurations": [
-    { "name": "Java Worker", "type": "java", "request": "launch", "mainClass": "banking.BankingWorker",
-      "cwd": "${workspaceFolder}/workflows/java",
-      "env": { "BANKING_BACKEND_URL": "http://127.0.0.1:8001", "TEMPORAL_DEBUG": "true" } },
-    { "name": "Go Worker", "type": "go", "request": "launch", "mode": "auto",
-      "program": "${workspaceFolder}/workflows/go",
-      "env": { "BANKING_BACKEND_URL": "http://127.0.0.1:8001", "TEMPORAL_DEBUG": "true" } },
-    { "name": "Python Worker", "type": "debugpy", "request": "launch", "module": "banking_workflows.worker",
-      "cwd": "${workspaceFolder}",
-      "env": { "BANKING_BACKEND_URL": "http://127.0.0.1:8001", "TEMPORAL_DEBUG": "true" } },
-    { "name": "TypeScript Worker", "type": "node", "request": "launch",
-      "program": "${workspaceFolder}/workflows/typescript/lib/worker.js", "cwd": "${workspaceFolder}/workflows/typescript",
-      "env": { "BANKING_BACKEND_URL": "http://127.0.0.1:8001", "TEMPORAL_DEBUG": "true" } },
-    { "name": ".NET Worker", "type": "coreclr", "request": "launch",
-      "program": "${workspaceFolder}/workflows/dotnet/bin/Debug/net11.0/BankingWorker.dll", "cwd": "${workspaceFolder}/workflows/dotnet",
-      "env": { "BANKING_BACKEND_URL": "http://127.0.0.1:8001", "TEMPORAL_DEBUG": "true" } },
-    { "name": "Ruby Worker", "type": "rdbg", "request": "launch", "script": "worker.rb",
-      "cwd": "${workspaceFolder}/workflows/ruby",
-      "env": { "BANKING_BACKEND_URL": "http://127.0.0.1:8001", "TEMPORAL_DEBUG": "true" } },
-    { "name": "Rust Worker", "type": "lldb", "request": "launch",
-      "cargo": { "args": ["build", "--manifest-path", "workflows/rust/Cargo.toml", "--bin", "banking-worker"] },
-      "cwd": "${workspaceFolder}/workflows/rust",
-      "env": { "BANKING_BACKEND_URL": "http://127.0.0.1:8001", "TEMPORAL_DEBUG": "true" } },
-    { "name": "PHP: listen for Xdebug", "type": "php", "request": "launch", "port": 9003 }
-  ]
-}
-```
+2. Choose **Modify Run Configuration**. For .NET, the window is already open.
+3. Click in **Environment variables**, paste the last line that `make ide` printed, and click **OK**.
+4. Click the green arrow again (for .NET, the run menu) and choose **Debug**. The Debug window opens and shows the Worker's log.
 
-Before you press F5: for TypeScript, run `npm run build` in `workflows/typescript`. For .NET, run `dotnet build` in `workflows/dotnet`. Python uses the interpreter in `.venv`, so choose it with **Python: Select Interpreter**.
+**VS Code**
 
-**PHP** runs its Workflow and Activity code in PHP processes that RoadRunner starts, so your IDE can't start them. Instead, have your IDE listen for Xdebug: in PhpStorm, choose **Run > Start Listening for PHP Debug Connections**; in VS Code, start **PHP: listen for Xdebug**. Then start the Worker from a terminal:
+1. Install the debugger extension for your language: Extension Pack for Java, Go, Python Debugger, C#, VSCode rdbg Ruby Debugger or CodeLLDB (Rust). TypeScript needs none.
+2. For Python, open the Command Palette, run **Python: Select Interpreter**, and choose the one in `.venv`.
+3. In the `temporal-demo-banking-app-money-transfer` folder, create `.vscode/launch.json` with this content:
 
-```bash
-cd workflows/php
-BANKING_BACKEND_URL=http://127.0.0.1:8001 XDEBUG_MODE=debug XDEBUG_SESSION=1 php serve.php
-```
+   ```json
+   {
+     "version": "0.2.0",
+     "configurations": [
+       { "name": "Java Worker", "type": "java", "request": "launch", "mainClass": "banking.BankingWorker",
+         "cwd": "${workspaceFolder}/workflows/java", "envFile": "${workspaceFolder}/ide.env" },
+       { "name": "Go Worker", "type": "go", "request": "launch", "mode": "auto",
+         "program": "${workspaceFolder}/workflows/go", "envFile": "${workspaceFolder}/ide.env" },
+       { "name": "Python Worker", "type": "debugpy", "request": "launch", "module": "banking_workflows.worker",
+         "cwd": "${workspaceFolder}", "envFile": "${workspaceFolder}/ide.env" },
+       { "name": "TypeScript Worker", "type": "node", "request": "launch",
+         "program": "${workspaceFolder}/workflows/typescript/lib/worker.js", "cwd": "${workspaceFolder}/workflows/typescript",
+         "envFile": "${workspaceFolder}/ide.env" },
+       { "name": ".NET Worker", "type": "coreclr", "request": "launch",
+         "program": "${workspaceFolder}/workflows/dotnet/bin/Debug/net11.0/BankingWorker.dll", "cwd": "${workspaceFolder}/workflows/dotnet",
+         "envFile": "${workspaceFolder}/ide.env" },
+       { "name": "Rust Worker", "type": "lldb", "request": "launch",
+         "cargo": { "args": ["build", "--manifest-path", "workflows/rust/Cargo.toml", "--bin", "banking-worker"] },
+         "cwd": "${workspaceFolder}/workflows/rust", "envFile": "${workspaceFolder}/ide.env" },
+       { "name": "Ruby Worker", "type": "rdbg", "request": "launch", "script": "worker.rb",
+         "cwd": "${workspaceFolder}/workflows/ruby",
+         "env": { "BANKING_BACKEND_URL": "http://127.0.0.1:8001", "TEMPORAL_DEBUG": "true" } },
+       { "name": "PHP: listen for Xdebug", "type": "php", "request": "launch", "port": 9003 }
+     ]
+   }
+   ```
+
+4. For Ruby with `ENCRYPT=1` or `CLOUD_ENV=cloud.env`: the Ruby debugger can't read `ide.env`, so copy its other lines into the Ruby Worker's `env`.
+5. Open **Run and Debug**, choose your Worker, and press F5. The Debug Console shows the Worker's log.
+
+**PHP, in PhpStorm or VS Code**
+
+1. Start listening for Xdebug. In PhpStorm, choose **Run > Start Listening for PHP Debug Connections**. In VS Code, create the `launch.json` above, choose **PHP: listen for Xdebug** in **Run and Debug**, and press F5.
+2. In the terminal, in the `temporal-demo-banking-app-money-transfer` folder, start the Worker. RoadRunner starts the PHP processes, and Xdebug connects them to your IDE:
+
+   ```bash
+   cd workflows/php
+   env $(cat ../../ide.env) XDEBUG_MODE=debug XDEBUG_SESSION=1 php serve.php
+   ```
+
+**Then, for every language:** look in the Worker's log for a line such as `Java worker started, listening on task queue: MoneyTransfer`. If it isn't there, read the error above it.
+
+**After you change the code:** stop the Worker and start it again with **Debug**. For TypeScript, first run `npm run build` in `workflows/typescript`. For .NET in VS Code, first run `dotnet build` in `workflows/dotnet`.
 
 ### 4. Check that the Worker is connected
 
-Open the app at http://localhost:8000 and send a transfer: press **Send money**, then **Review transfer**, then **Confirm transfer**. The form already has $100 filled in. In **Behind the scenes**, each step turns green, and the phone ends on **Transfer complete**.
+1. Open the app at http://localhost:8000.
+2. On the phone, press **Send money**, then **Review transfer**, then **Confirm transfer**.
+3. Watch **Behind the scenes**: each step turns green, and the phone ends on **Transfer complete**.
 
-If the first step never starts, the Worker isn't running, or it isn't connected to Temporal. If a step keeps retrying, the Worker can't reach the fake bank: check `BANKING_BACKEND_URL`.
+If the first step never starts, the Worker isn't running or can't reach Temporal: check the Worker's log. If a step keeps retrying, the Worker can't reach the fake bank: check that its environment variables match `ide.env`.
 
 ### 5. Set breakpoints and step through a transfer
 
-You start the transfer from the app, as in step 4. The app asks Temporal to start the Workflow, and Temporal gives the work to the Worker running in your IDE. That's when your breakpoints fire.
+You start each transfer from the app, as in step 4. The app asks Temporal to start the Workflow, and Temporal gives the work to the Worker running in your IDE. That's when your breakpoints fire.
 
 Set two breakpoints: one where the Workflow asks for the withdrawal, and one inside the Activity that makes it.
 
@@ -179,32 +214,34 @@ Set two breakpoints: one where the Workflow asks for the withdrawal, and one ins
 | PHP | `workflows/php/src/AccountTransferWorkflow.php`: `$withdrawal = yield $this->activities->withdraw(...)` | `workflows/php/src/TransferActivities.php`: the first line inside `public function withdraw(array $request)` |
 | Rust | `workflows/rust/src/workflow.rs`: `let withdrawal = execute_activity(ctx, Activities::withdraw, request).await?` | `workflows/rust/src/activities.rs`: the first line inside `pub async fn withdraw(...)` |
 
-Then send another transfer from the app, as in step 4:
+Check that the button in the app's top-right corner reads **Scenario: Happy Path**. If it doesn't, click it and pick **Happy Path**. Bug in Workflow runs a different Workflow, so these breakpoints don't fire for it.
 
-1. Your IDE stops at the Workflow breakpoint. **Validate transfer** is green, and the Workflow is about to ask Temporal to run the withdrawal. Look at `input` to see the transfer.
+Send another transfer from the app, as in step 4:
+
+1. Your IDE stops at the Workflow breakpoint. In the app, **Validate transfer** is green, and the Workflow is about to ask Temporal to run the withdrawal. In your IDE, look at `input` to see the transfer.
 2. Continue. Temporal schedules the withdrawal, and your Worker picks it up.
 3. Your IDE stops at the Activity breakpoint. This is ordinary code that calls the bank. Step through it to watch the call to the fake bank.
 4. Continue. The Activity returns its confirmation to Temporal, and the Workflow goes on to the deposit and the notification.
 
-Temporal keeps its timeouts running while you're paused:
+Temporal's timeouts keep running while you're paused:
 
 - **In Workflow code**, Temporal gives each Workflow Task 10 seconds. If you stay paused longer, Temporal hands the task out again. When you continue, the Worker replays the Workflow from its history and stops at your breakpoint again. The transfer still finishes.
-- **In an Activity**, each attempt has 5 seconds, its Start-to-Close timeout. If you stay paused longer, Temporal starts another attempt, and **Behind the scenes** shows it. Continue, and the transfer finishes.
+- **In an Activity**, each attempt has 5 seconds. If you stay paused longer, Temporal starts another attempt, and **Behind the scenes** shows it. Continue, and the transfer finishes.
 - **Human-in-the-Loop** waits 30 seconds for an approval, and that wait keeps counting while you're paused.
 
-The other files are in the same folders. The Bug in Workflow code is in the files that RUNBOOK section 5 lists.
+The Bug in Workflow code is in the files listed in [RUNBOOK section 5](RUNBOOK.md#5-a-bug-pauses-the-transfer-until-you-deploy-a-fix-bug-in-workflow).
 
-### 6. Present the demo from your IDE
+### 6. Present the demo
 
-Clear your breakpoints, or every transfer stops at them. Then follow [RUNBOOK.md](RUNBOOK.md#the-walkthrough) from section 1. Every section works with the Worker in your IDE. In section 8, stop the Worker in your IDE and start it again, in place of the Docker commands. Section 5 shows how to fix the Bug in Workflow code by hand, which is what the SA demo certification asks for.
+Clear your breakpoints, or every transfer stops at them. Then follow [RUNBOOK.md](RUNBOOK.md#the-walkthrough).
 
 ### 7. Stop
 
-Stop the Worker in your IDE, then run `make down` in the `temporal-demo-banking-app-money-transfer` folder.
+Stop the Worker in your IDE. Then, in the `temporal-demo-banking-app-money-transfer` folder, run `make down`.
 
 ## The six scenarios
 
-Click the **Scenario:** button in the top-right corner to pick one. The [RUNBOOK](RUNBOOK.md) walks through each.
+Click the **Scenario:** button in the app's top-right corner to pick one. The [RUNBOOK](RUNBOOK.md#the-walkthrough) walks through each.
 
 | Scenario | What happens | Temporal feature |
 |---|---|---|
@@ -217,12 +254,7 @@ Click the **Scenario:** button in the top-right corner to pick one. The [RUNBOOK
 
 ## Every SDK
 
-The same Workflow is written in all eight languages that have a Temporal SDK. The code panel has a tab for each. Choose the Worker with `WORKER`. The default is `python`.
-
-```bash
-make demo WORKER=typescript
-make worker WORKER=typescript    # Rebuild and restart only this Worker
-```
+The same Workflow is written in all eight languages that have a Temporal SDK. The app's **Workflow code** panel has a tab for each. Choose the Worker with `WORKER`. The default is `python`.
 
 | Language | `WORKER=` | Package (registry) |
 |---|---|---|
@@ -235,20 +267,16 @@ make worker WORKER=typescript    # Rebuild and restart only this Worker
 | PHP | `php` | `temporal/sdk` (Packagist), run by RoadRunner |
 | Rust | `rust` | `temporalio-sdk` (crates.io) |
 
-Each registry has its own naming style, which is why the capitals differ.
-
 Every Worker has the same two Workflow Types:
 
 - `AccountTransferWorkflow` runs five of the scenarios. Its code is the same for all five. The fake bank decides whether a step fails.
-- `AccountTransferWorkflowRecoverableFailure` runs Bug in Workflow. It has a v1 with the bug and a v2 with the fix. Each browser gets its own Task Queue for it.
+- `AccountTransferWorkflowRecoverableFailure` runs Bug in Workflow. It has a version 1 with the bug and a version 2 with the fix. Each browser gets its own Task Queue for it.
 
 The server starts Workflows and sends Signals by name, so it works with any Worker. All Workers use the same `MoneyTransfer` Task Queue, the same `approveTransfer` and `denyTransfer` Signals, the same `Step` Search Attribute, and the same encryption format. So `ENCRYPT=1` works in every language, and one codec server decrypts them all.
 
 Run one Worker at a time. They poll the same Task Queue, but their Activity names differ, so a second language would pick up tasks it can't run.
 
-With `CLOUD_ENV`, every Worker reads the same address, Namespace, API key and certificate settings. The hosted demo runs the Go Worker on Temporal Cloud, and the Python Worker has also been run against Temporal Cloud. The other Workers haven't been run against Temporal Cloud yet.
-
-To connect the PHP Worker to Temporal Cloud, start it with `php serve.php`, not `rr serve -c .rr.yaml`. `serve.php` adds RoadRunner's TLS settings when an API key or client certificate is set.
+The hosted demo runs the Go Worker on Temporal Cloud, and the Python Worker has also been run against Temporal Cloud. The other Workers read the same Temporal Cloud settings but haven't been run against Temporal Cloud yet.
 
 ## Payload Encryption
 
@@ -260,11 +288,11 @@ make demo ENCRYPT=1
 
 The Worker encrypts each payload before it goes to Temporal and decrypts it when it comes back. Temporal stores only the encrypted bytes. A codec server also starts on http://localhost:8081, so the Temporal UI can show the data.
 
-In the Temporal UI:
+In the Temporal UI at http://localhost:8233:
 
-- Activity inputs and results show as `binary/encrypted`.
-- To read them, click the 3D glasses icon and set the codec endpoint to `http://localhost:8081`.
-- Your browser sends the payloads to the codec server and shows the result. The decrypted data never goes through Temporal.
+1. Open a transfer. Its Activity inputs and results show as `binary/encrypted`.
+2. In the top-right corner of the Workflows page, select **Configure Codec Server**, set the endpoint to `http://localhost:8081`, and apply it.
+3. The payloads now show as plain data. Your browser sends them to the codec server and shows the result, so the decrypted data never goes through Temporal.
 
 A few things stay readable:
 
@@ -274,26 +302,49 @@ A few things stay readable:
 
 ## Temporal Cloud
 
-To use your own Temporal Cloud Namespace in place of the local server:
+To use your own Temporal Cloud Namespace in place of the local Temporal server:
 
-```bash
-cp cloud.env.example cloud.env
-# Fill in your Namespace, address and credentials
-make demo CLOUD_ENV=cloud.env
-```
+1. Add a Search Attribute named `Step`, of type Keyword, to the Namespace. Without it, every transfer except Bug in Workflow stalls. The local Temporal server adds it for you, but Temporal Cloud doesn't.
+2. Create `cloud.env` from the template, and fill in your Namespace, its address and your credentials:
 
-`cloud.env` supports two ways to sign in:
+   ```bash
+   cp cloud.env.example cloud.env
+   ```
 
-| Method | Settings |
-|---|---|
-| **API key** (preferred) | `TEMPORAL_ADDRESS`, `TEMPORAL_NAMESPACE`, `TEMPORAL_API_KEY` |
-| **mTLS certificate** | `TEMPORAL_ADDRESS`, `TEMPORAL_NAMESPACE`, `TEMPORAL_CERT_PATH`, `TEMPORAL_KEY_PATH` |
+   `cloud.env` supports two ways to sign in. Use one:
 
-With `CLOUD_ENV`, no local Temporal server starts. The Worker and the server connect to your Namespace. Add `ENCRYPT=1` to encrypt the data there too.
+   | Method | Settings |
+   |---|---|
+   | **API key** (preferred) | `TEMPORAL_ADDRESS`, `TEMPORAL_NAMESPACE`, `TEMPORAL_API_KEY` |
+   | **mTLS certificate** | `TEMPORAL_ADDRESS`, `TEMPORAL_NAMESPACE`, `TEMPORAL_CERT_PATH`, `TEMPORAL_KEY_PATH` |
 
-First add a `Step` Search Attribute, of type Keyword, to the Namespace. Without it, every transfer except Bug in Workflow stalls. The local dev server adds it for you.
+3. Start the demo with it. Add `ENCRYPT=1` to encrypt the data in Temporal Cloud too.
 
-If you use mTLS and the Worker stops with "Permission denied" on `/certs/client.key`, see [mTLS key permissions on Linux](DEPLOYING.md#mtls-key-permissions-on-linux).
+   ```bash
+   make demo CLOUD_ENV=cloud.env
+   ```
+
+No local Temporal server starts. The Worker and the server connect to your Namespace. The app's **Temporal UI** button opens your Namespace in Temporal Cloud.
+
+To connect the PHP Worker to Temporal Cloud outside Docker, start it with `php serve.php`, not `rr serve -c .rr.yaml`. `serve.php` adds RoadRunner's TLS settings when an API key or certificate is set.
+
+### mTLS key permissions on Linux
+
+If you use a certificate and the server or Worker stops at startup with "permission denied" on `/certs/client.key`, the containers can't read your key file. They don't run as root: the server and the Python, Go, Java, Ruby, PHP and Rust Workers run as user ID 10001, the TypeScript Worker as 1000, and the .NET Worker as 1654. Docker gives them your key file with the owner and permissions it has on your machine, so a key that belongs to you with mode `600` is unreadable to them.
+
+To fix it:
+
+1. Copy the key into a folder only you can open, and make the copy readable:
+
+   ```bash
+   mkdir -m 700 ~/.temporal-demo-certs
+   install -m 644 /path/to/client.key ~/.temporal-demo-certs/client.key
+   ```
+
+2. In `cloud.env`, set `TEMPORAL_KEY_PATH` to the copy's full path, for example `TEMPORAL_KEY_PATH=/home/<you>/.temporal-demo-certs/client.key`. Compose doesn't expand `~` in this file.
+3. Run `make demo CLOUD_ENV=cloud.env` again.
+
+The copy is safe to make readable because only you can open its folder. On macOS, Docker Desktop and Colima usually hide this problem. If you see the same error there, use the same fix.
 
 ## Architecture
 
@@ -317,7 +368,7 @@ Codec server (ENCRYPT=1 only)
     +-- POST /decode, for the Temporal UI
 ```
 
-Each Worker keeps its code in three files: the transfer Workflow, the Bug in Workflow Workflow (v1 and v2), and the Activities. Step 5 of [Run the Worker in your IDE](#run-the-worker-in-your-ide) lists the transfer Workflow and Activities files for every language. RUNBOOK section 5 lists the Bug in Workflow files.
+Step 5 of [Run the Worker in your IDE](#5-set-breakpoints-and-step-through-a-transfer) lists each language's transfer Workflow and Activities files. [RUNBOOK section 5](RUNBOOK.md#5-a-bug-pauses-the-transfer-until-you-deploy-a-fix-bug-in-workflow) lists the Bug in Workflow files.
 
 ## Project Structure
 
@@ -342,7 +393,7 @@ Each Worker keeps its code in three files: the transfer Workflow, the Bug in Wor
 ├── docker-compose.dev.yml # make dev: Vite dev server, server rebuild on save, Worker source mounts
 ├── docker-compose.ide.yml # make ide: publishes the server's port 8001 on 127.0.0.1
 ├── deploy/k8s/            # Kubernetes deploy of the server and the Python Worker
-├── Makefile               # make help lists the targets
+├── Makefile               # make help lists the commands
 ├── RUNBOOK.md             # How to present the demo
 ├── DEPLOYING.md           # How to host it for other people
 └── scripts/start.sh       # Launcher that also runs without Docker
@@ -351,9 +402,11 @@ Each Worker keeps its code in three files: the transfer Workflow, the Bug in Wor
 ## Development
 
 ```bash
-make dev     # The stack plus a Vite dev server on :5173. The server rebuilds when a file under server/ changes
+make dev     # The demo plus a Vite dev server on :5173. The server rebuilds when a file under server/ changes
 make test    # Every test suite, in Docker
 ```
+
+In `make dev`, use the app on http://localhost:5173. The copy on :8000 is the one built into the server. Saving a file under `server/` rebuilds and restarts the server in a few seconds. That forgets every browser's session, and Vite reloads the app. The Worker doesn't reload: rebuild it with `make worker`, with the same `WORKER` you started with.
 
 `make test` runs:
 
@@ -363,30 +416,39 @@ make test    # Every test suite, in Docker
 
 For the Go Worker, `make test` skips the tests that start a Temporal dev server. Run those with `go test ./...` in `workflows/go`, with the `temporal` CLI on your `PATH`.
 
-The code panel's code lives in `frontend/src/data/workflowCode.ts`. It copies each Workflow file line for line, without the package line, imports and doc comments. Nothing generates it, so update it by hand whenever a Workflow file changes. The RUNBOOK's "Show the code" notes link to line numbers and quote code, and step 5 of [Run the Worker in your IDE](#run-the-worker-in-your-ide) quotes the withdrawal lines, so update those too.
-
-In `make dev`, saving a file under `server/` rebuilds and restarts the server in a few seconds. That forgets every browser's session, and Vite reloads the app. Use the app on :5173. The copy on :8000 is the one built into the server. The Worker doesn't reload: restart the Python Worker with `docker compose restart worker-python`, and rebuild the others with `make worker WORKER=<language>`.
+The **Workflow code** panel's code lives in `frontend/src/data/workflowCode.ts`. It copies each Workflow file line for line, without the package line, imports and doc comments. Nothing generates it, so update it by hand whenever a Workflow file changes. Also update the code the docs quote: the RUNBOOK's **Show the code** notes, which link to line numbers, and the breakpoint table in step 5 of [Run the Worker in your IDE](#5-set-breakpoints-and-step-through-a-transfer).
 
 ### Without Docker
 
+`./scripts/start.sh` starts the demo with Docker if you have it, and without Docker if you don't. It takes `--worker <language>`, `--encrypt` and `--cloud-env <path>`. It runs in the foreground: press Ctrl+C in its terminal to stop everything. Without Docker, open the app at http://localhost:5173, and you need:
+
+- [Go](https://go.dev/dl/), [uv](https://docs.astral.sh/uv/) and [Node.js](https://nodejs.org/)
+- the [Temporal CLI](https://docs.temporal.io/cli), unless you use `--cloud-env`
+- the toolchain for your Worker's language, from [step 1](#1-get-the-code-and-install-your-languages-tools) of Run the Worker in your IDE
+
+To start each part by hand instead, install the dependencies once, in the `temporal-demo-banking-app-money-transfer` folder:
+
 ```bash
-# Install dependencies
-uv sync --all-packages && cd frontend && npm install
-
-# Run each service
-temporal server start-dev --search-attribute Step=Keyword                                # Temporal on :7233
-cd server && BANKING_INTERNAL_ADDR=127.0.0.1:8001 go run .                               # The server: API on :8000, Worker callbacks on 127.0.0.1:8001 only
-BANKING_BACKEND_URL=http://127.0.0.1:8001 uv run --package banking-demo-workflows worker  # Python Worker
-cd frontend && npm run dev                                                               # Vite on :5173, sending /api to :8000
-
-# With encryption
-BANKING_ENCRYPT=1 BANKING_BACKEND_URL=http://127.0.0.1:8001 uv run --package banking-demo-workflows worker
-uv run --package banking-demo-workflows python -m banking_workflows.codec_server         # Codec server on :8081
+uv sync --all-packages
+(cd frontend && npm install)
 ```
 
-`go run .` builds the server without the app inside. It answers the API, and Vite serves the app.
+Then open four terminals in that folder and run one command in each:
 
-`./scripts/start.sh --worker <language>` picks the Worker. Without Docker, it needs that language's toolchain, which step 1 of [Run the Worker in your IDE](#1-get-the-code-and-install-your-toolchain) lists.
+```bash
+temporal server start-dev --search-attribute Step=Keyword                                # Temporal on :7233
+(cd server && BANKING_INTERNAL_ADDR=127.0.0.1:8001 go run .)                             # The server: API on :8000, the fake bank on 127.0.0.1:8001
+BANKING_BACKEND_URL=http://127.0.0.1:8001 uv run --package banking-demo-workflows worker  # The Python Worker
+(cd frontend && npm run dev)                                                             # The app on :5173
+```
+
+`go run .` builds the server without the app inside, so open the app on :5173, where Vite serves it.
+
+For encryption, add `BANKING_ENCRYPT=1` to the Worker's command, and run the codec server in a fifth terminal:
+
+```bash
+uv run --package banking-demo-workflows python -m banking_workflows.codec_server         # Codec server on :8081
+```
 
 ## How the Workflow code was written
 

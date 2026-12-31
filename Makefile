@@ -67,18 +67,18 @@ ide: ## Start everything but the Worker, and publish the callback port, to run t
 	docker compose --profile "*" rm --stop --force $(addprefix worker-,$(WORKERS))
 	$(COMPOSE) --file docker-compose.yml --file docker-compose.ide.yml up --build --detach --wait \
 		$(if $(CLOUD_ENV),,temporal) backend $(if $(ENCRYPT),codec-server)
+	@printf '%s\n' "BANKING_BACKEND_URL=http://127.0.0.1:8001" "TEMPORAL_DEBUG=true" $(if $(ENCRYPT),"BANKING_ENCRYPT=1") > ide.env
+	$(if $(CLOUD_ENV),@grep -E '^TEMPORAL_(ADDRESS|NAMESPACE|API_KEY)=.' $(CLOUD_ENV) >> ide.env || true)
+	$(if $(CLOUD_ENV),@sed -n -e 's/^TEMPORAL_CERT_PATH=\(..*\)/TEMPORAL_TLS_CLIENT_CERT_PATH=\1/p' -e 's/^TEMPORAL_KEY_PATH=\(..*\)/TEMPORAL_TLS_CLIENT_KEY_PATH=\1/p' $(CLOUD_ENV) >> ide.env)
 	@echo ""
 	@echo "  App:       http://localhost:8000"
 	@echo "  Temporal:  $(if $(CLOUD_ENV),the Namespace in $(CLOUD_ENV),localhost:7233; UI at http://localhost:8233)"
 	@echo ""
 	@echo "  Now start the $(WORKER) Worker with Debug in your IDE, from:"
 	@echo "    $(IDE_ENTRY_$(WORKER))"
-	@echo "  with these environment variables:"
-	@echo "    BANKING_BACKEND_URL=http://127.0.0.1:8001"
-	@echo "    TEMPORAL_DEBUG=true"
-	$(if $(ENCRYPT),@echo "    BANKING_ENCRYPT=1")
-	$(if $(CLOUD_ENV),@echo "    and the TEMPORAL_ settings from $(CLOUD_ENV)")
-	@echo "  A Worker started from a terminal won't stop at breakpoints."
+	@echo "  The Worker's environment variables are in ide.env."
+	@echo "  In a JetBrains IDE, paste this line into Environment variables:"
+	@paste -s -d ';' ide.env | sed 's/^/    /'
 	@echo "  Steps: README, Run the Worker in your IDE, step 3."
 	@echo ""
 	@echo "  Stop it with: make down"

@@ -30,6 +30,7 @@ Thumbs.db
 .env
 .env.local
 cloud.env
+ide.env
 *.pem
 *.key
 
